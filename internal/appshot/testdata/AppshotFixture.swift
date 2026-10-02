@@ -1,0 +1,135 @@
+import AppKit
+
+// A controlled capture target. All commands arrive through its private control
+// directory; it never reads user documents or clipboard contents.
+final class Fixture: NSObject, NSApplicationDelegate {
+    var windows: [NSWindow] = []
+    var counter = 0
+    var drifting = false
+    var label = NSTextField(labelWithString: "appshot-counter-0")
+    let directory: URL
+
+    init(directory: URL) { self.directory = directory }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        FileHandle.standardError.write(Data("fixture: applicationDidFinishLaunching\n".utf8))
+        for index in 0..<2 {
+            let window = NSWindow(contentRect: NSRect(x: 100 + index * 80, y: 120 + index * 60, width: 480, height: 300), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+            window.title = "Appshot Same Title"
+            window.isReleasedWhenClosed = false
+            let content = NSView(frame: window.contentView!.bounds)
+            window.contentView = content
+            let text = NSTextField(labelWithString: "appshot-distinctive-window-\(index)")
+            text.frame = NSRect(x: 20, y: 230, width: 420, height: 28)
+            content.addSubview(text)
+            let marker = NSBox(frame: NSRect(x: 20, y: 50, width: 80, height: 40))
+            marker.boxType = .custom
+            marker.isTransparent = false
+            marker.borderWidth = 0
+            marker.fillColor = index == 0 ? NSColor(red: 1, green: 0, blue: 1, alpha: 1) : NSColor(red: 1, green: 1, blue: 0, alpha: 1)
+            content.addSubview(marker)
+            let secure = NSSecureTextField(frame: NSRect(x: 20, y: 180, width: 260, height: 28))
+            secure.stringValue = "appshot-secret-must-never-appear"
+            content.addSubview(secure)
+            let scroll = NSScrollView(frame: NSRect(x: 300, y: 50, width: 150, height: 150))
+            scroll.hasVerticalScroller = true
+            let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 130, height: 900))
+            editor.string = "appshot-visible-editor\n" + String(repeating: "fixture filler line\n", count: 40) + "appshot-offscreen-document-secret"
+            scroll.documentView = editor
+            content.addSubview(scroll)
+            if index == 0 {
+                label.frame = NSRect(x: 20, y: 130, width: 420, height: 28)
+                content.addSubview(label)
+            }
+            window.orderFront(nil)
+            windows.append(window)
+        }
+        let screens = NSScreen.screens.map { screen -> [String: Any] in
+            ["display_id": (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as! NSNumber).uint32Value,
+             "scale": screen.backingScaleFactor]
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: screens, options: .sortedKeys) {
+            try? data.write(to: directory.appendingPathComponent("screens.json"), options: .atomic)
+        }
+        windows[0].makeKeyAndOrderFront(nil)
+        try? Data("\(ProcessInfo.processInfo.processIdentifier)".utf8).write(to: directory.appendingPathComponent("ready"), options: .atomic)
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [self] _ in
+            counter += 1
+            if drifting { windows[0].setFrameOrigin(NSPoint(x: 100 + counter % 200, y: 120)) }
+            label.stringValue = "appshot-counter-\(counter)"
+            let commandURL = directory.appendingPathComponent("command")
+            guard let command = try? String(contentsOf: commandURL, encoding: .utf8) else { return }
+            try? FileManager.default.removeItem(at: commandURL)
+            switch command.trimmingCharacters(in: .whitespacesAndNewlines) {
+            case "drift": drifting = true
+            case "stop-drift": drifting = false
+            case "minimize": windows[0].miniaturize(nil)
+            case "restore": windows[0].deminiaturize(nil)
+            case "occlude": windows[1].setFrame(windows[0].frame, display: true); windows[1].orderFront(nil)
+            case "close-sheet": if let sheet = windows[0].attachedSheet { windows[0].endSheet(sheet); sheet.orderOut(nil) }
+            case "move": windows[0].setFrameOrigin(NSPoint(x: 300, y: 300))
+            case let placement where placement.hasPrefix("display "):
+                guard let id = UInt32(placement.dropFirst(8)),
+                      let screen = NSScreen.screens.first(where: {
+                          ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id
+                      }) else { return }
+                let window = windows[0]
+                let area = screen.visibleFrame
+                window.setFrameOrigin(NSPoint(x: area.midX - window.frame.width / 2,
+                                              y: area.midY - window.frame.height / 2))
+                window.orderFront(nil)
+                // Let screen/backing changes and rendering settle before acknowledging.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+                    window.contentView!.displayIfNeeded()
+                    let frame = window.frame
+                    let top = NSScreen.screens[0].frame.maxY
+                    let report: [String: Any] = [
+                        "display_id": id, "window_id": window.windowNumber,
+                        "scale": window.backingScaleFactor,
+                        "rect": ["x": frame.minX, "y": top - frame.maxY,
+                                 "width": frame.width, "height": frame.height]
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: report, options: .sortedKeys) {
+                        try? data.write(to: directory.appendingPathComponent("placement.json"), options: .atomic)
+                    }
+                    try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+                }
+                return
+            case "replace":
+                windows[0].close()
+                let replacement = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 480, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                replacement.title = "Appshot Same Title"
+                replacement.isReleasedWhenClosed = false
+                replacement.orderFront(nil)
+                windows[0] = replacement
+            case "sheet":
+                let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+                let text = NSTextField(labelWithString: "appshot-distinctive-sheet")
+                text.frame = NSRect(x: 15, y: 30, width: 250, height: 30)
+                sheet.contentView!.addSubview(text)
+                let marker = NSBox(frame: NSRect(x: 15, y: 5, width: 80, height: 20))
+                marker.boxType = .custom
+                marker.isTransparent = false
+                marker.borderWidth = 0
+                marker.fillColor = NSColor(red: 0, green: 1, blue: 1, alpha: 1)
+                sheet.contentView!.addSubview(marker)
+                windows[0].beginSheet(sheet)
+                sheet.contentView!.displayIfNeeded()
+            case "exit":
+                try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+                NSApplication.shared.terminate(nil)
+            default: break
+            }
+            try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+        }
+    }
+}
+
+FileHandle.standardError.write(Data("fixture: initializing NSApplication\n".utf8))
+let app = NSApplication.shared
+FileHandle.standardError.write(Data("fixture: setting activation policy\n".utf8))
+app.setActivationPolicy(.regular)
+let fixture = Fixture(directory: URL(fileURLWithPath: CommandLine.arguments[1]))
+app.delegate = fixture
+FileHandle.standardError.write(Data("fixture: entering application run loop\n".utf8))
+app.run()

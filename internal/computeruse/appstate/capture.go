@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +20,12 @@ import (
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
 )
+
+// ErrCaptureResourceLimit reports a screenshot exceeding capture resource limits.
+var ErrCaptureResourceLimit = errors.New("screenshot resource limit")
+
+// ErrCaptureUnstable reports geometry that failed consecutive stabilization checks.
+var ErrCaptureUnstable = errors.New("window capture geometry did not stabilize")
 
 type captureGeometry struct {
 	window   uint32
@@ -52,6 +59,18 @@ func stableWindowCapture(ctx context.Context, geometry func() (captureGeometry, 
 		if err != nil {
 			return nil, nil, err
 		}
+		if len(data) > 32<<20 {
+			return nil, nil, errors.Join(ErrCaptureResourceLimit, fmt.Errorf("window screenshot exceeds byte limit"))
+		}
+		config, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			decodeErr = fmt.Errorf("decode window screenshot configuration: %w", err)
+			previous = captureGeometry{}
+			continue
+		}
+		if config.Width <= 0 || config.Height <= 0 || uint64(config.Width)*uint64(config.Height) > 64000000 {
+			return nil, nil, errors.Join(ErrCaptureResourceLimit, fmt.Errorf("window screenshot has invalid or excessive dimensions"))
+		}
 		// Decode the whole PNG: a valid header alone does not prove a usable image.
 		img, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
@@ -82,7 +101,7 @@ func stableWindowCapture(ctx context.Context, geometry func() (captureGeometry, 
 		}
 		width, height = w, h
 	}
-	return nil, nil, errors.Join(fmt.Errorf("window capture geometry did not stabilize"), decodeErr)
+	return nil, nil, errors.Join(ErrCaptureUnstable, decodeErr)
 }
 
 func finiteRect(r computeruse.CaptureRect) bool {
@@ -160,7 +179,20 @@ func windowCaptureGeometry(ctx context.Context, window *axuiautomation.Element) 
 func captureWindowPNG(ctx context.Context, window uint32) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	f, err := os.CreateTemp("", "computer-use-window-*.png")
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	base := filepath.Join(home, "tmp", "axmcp")
+	if err := os.MkdirAll(base, 0700); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp(base, "capture-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	f, err := os.CreateTemp(dir, "window-*.png")
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +207,13 @@ func captureWindowPNG(ctx context.Context, window uint32) ([]byte, error) {
 			return nil, ctx.Err()
 		}
 		return nil, fmt.Errorf("capture window %d: %w: %s", window, err, strings.TrimSpace(string(out)))
+	}
+	info, err := os.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > 32<<20 {
+		return nil, ErrCaptureResourceLimit
 	}
 	return os.ReadFile(name)
 }

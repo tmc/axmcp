@@ -1,0 +1,159 @@
+package appshot
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/tmc/axmcp/internal/computeruse"
+)
+
+// Options bounds one capture. Normalize applies defaults and checks limits.
+type Options struct {
+	Image        string `json:"image,omitempty"`
+	TimeoutMS    int    `json:"timeout_ms,omitempty"`
+	MaxNodes     int    `json:"max_nodes,omitempty"`
+	MaxTextBytes int    `json:"max_text_bytes,omitempty"`
+}
+
+// Normalize returns capture options with defaults applied.
+func (o Options) Normalize() (Options, error) {
+	if o.Image == "" {
+		o.Image = "auto"
+	}
+	if o.TimeoutMS == 0 {
+		o.TimeoutMS = 30000
+	}
+	if o.MaxNodes == 0 {
+		o.MaxNodes = 2000
+	}
+	if o.MaxTextBytes == 0 {
+		o.MaxTextBytes = 262144
+	}
+	if (o.Image != "auto" && o.Image != "required" && o.Image != "omit") || o.TimeoutMS < 1 || o.TimeoutMS > 30000 || o.MaxNodes < 1 || o.MaxNodes > 10000 || o.MaxTextBytes < 1024 || o.MaxTextBytes > 1048576 {
+		return o, NewError("invalid_argument", errors.New("invalid capture options"))
+	}
+	return o, nil
+}
+
+// ProcessStart identifies the native process birth time.
+type ProcessStart struct {
+	Seconds      int64 `json:"seconds"`
+	Microseconds int64 `json:"microseconds"`
+}
+
+// Node is a plain accessibility value with explicit secure-value omission.
+type Node struct {
+	computeruse.ElementNode
+	SecureValue bool `json:"secure_value,omitempty"`
+}
+
+// TreeInfo reports traversal and formatting limits.
+type TreeInfo struct {
+	NodeCount           int    `json:"node_count"`
+	Truncated           bool   `json:"truncated"`
+	OmittedSecureValues int    `json:"omitted_secure_values"`
+	Limit               string `json:"limit,omitempty"`
+}
+
+// ImageInfo describes the separate PNG attachment.
+type ImageInfo struct {
+	Name     string                     `json:"name"`
+	MIMEType string                     `json:"mime_type"`
+	Metadata computeruse.ScreenshotInfo `json:"metadata"`
+}
+
+// Result owns copied capture values. PNG is excluded from metadata JSON.
+type Result struct {
+	Version           int                    `json:"version"`
+	AppshotID         string                 `json:"appshot_id"`
+	CapturedAt        time.Time              `json:"captured_at"`
+	CaptureStartedAt  time.Time              `json:"capture_started_at"`
+	CaptureFinishedAt time.Time              `json:"capture_finished_at"`
+	App               computeruse.AppInfo    `json:"app"`
+	ProcessStart      ProcessStart           `json:"process_start"`
+	Window            computeruse.WindowInfo `json:"window"`
+	Context           string                 `json:"context"`
+	Tree              TreeInfo               `json:"tree"`
+	Image             *ImageInfo             `json:"image,omitempty"`
+	Warnings          []string               `json:"warnings"`
+	PNG               []byte                 `json:"-"`
+	screenRequired    bool
+}
+
+// ScreenRecordingRequired reports whether publication requires screen access.
+// It remains true when capture observed a grant but returned text only.
+// The capture-local grant history is not included in wire metadata.
+func (r Result) ScreenRecordingRequired() bool {
+	return r.screenRequired || r.Image != nil || len(r.PNG) > 0
+}
+
+// Error carries a stable capture failure code and its cause.
+type Error struct {
+	Code string
+	Err  error
+}
+
+func (e *Error) Error() string { return fmt.Sprintf("%s: %v", e.Code, e.Err) }
+func (e *Error) Unwrap() error { return e.Err }
+
+// NewError wraps err with a stable appshot error code.
+func NewError(code string, err error) error { return &Error{Code: code, Err: err} }
+
+// ErrorCode returns the stable code, including cancellation and deadline errors.
+func ErrorCode(err error) string {
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Code
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "deadline_exceeded"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "cancelled"
+	}
+	return ""
+}
+
+// Build copies and validates a capture before formatting its attachment context.
+func Build(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, nodes []Node, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time) (Result, error) {
+	o, err := options.Normalize()
+	if err != nil {
+		return Result{}, err
+	}
+	if len(nodes) == 0 {
+		return Result{}, NewError("tree_unavailable", errors.New("empty accessibility tree"))
+	}
+	if finished.Before(started) {
+		return Result{}, NewError("invalid_argument", errors.New("capture ends before it starts"))
+	}
+	id := make([]byte, 16)
+	if _, err := rand.Read(id); err != nil {
+		return Result{}, err
+	}
+	r := Result{Version: 1, AppshotID: hex.EncodeToString(id), App: app, Window: window, ProcessStart: birth, CapturedAt: finished, CaptureStartedAt: started, CaptureFinishedAt: finished, Warnings: []string{}}
+	if o.Image != "omit" && len(data) > 0 {
+		if err := ValidatePNG(data, metadata); err != nil {
+			return Result{}, err
+		}
+		if metadata.TargetWindow != window.WindowID {
+			return Result{}, NewError("target_changed", errors.New("image belongs to another window"))
+		}
+		m := *metadata
+		m.Displays = append([]computeruse.DisplayInfo(nil), metadata.Displays...)
+		r.Image = &ImageInfo{Name: "appshot-" + r.AppshotID + ".png", MIMEType: "image/png", Metadata: m}
+		r.PNG = append([]byte(nil), data...)
+	} else if o.Image == "required" {
+		return Result{}, NewError("image_unavailable", errors.New("capture has no image"))
+	} else if o.Image == "auto" {
+		r.Warnings = append(r.Warnings, "image_unavailable")
+	}
+	r.Context, r.Tree, err = format(app, window, r.Image, nodes, o)
+	if err != nil {
+		return Result{}, err
+	}
+	return r, nil
+}

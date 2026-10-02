@@ -1,0 +1,252 @@
+package appstate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/tmc/apple/coregraphics"
+	"github.com/tmc/apple/x/axuiautomation"
+	"github.com/tmc/axmcp/internal/computeruse"
+)
+
+// ContextNode contains plain capture-local data and a secure-value omission marker.
+type ContextNode struct {
+	computeruse.ElementNode
+	SecureValue bool
+}
+
+// ContextCapture owns no accessibility handles or action-session authority.
+type ContextCapture struct {
+	Window           computeruse.WindowInfo
+	Nodes            []ContextNode
+	PNG              []byte
+	Screenshot       *computeruse.ScreenshotInfo
+	ImageUnavailable bool
+}
+
+var ErrContextTargetChanged = errors.New("context target changed")
+var ErrContextWindowNotFound = errors.New("context window not found")
+var ErrContextImageUnavailable = errors.New("context image unavailable")
+var ErrContextTreeUnavailable = errors.New("context tree unavailable")
+
+// CaptureContextWindow captures an exact retained window, or resolves a window
+// once by ID (zero means focused). It never launches or activates an application.
+// expected remains owned by the caller. All internally obtained handles are released.
+func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expected *axuiautomation.Element, maxNodes int, imageMode string) (ContextCapture, error) {
+	var out ContextCapture
+	if pid <= 0 || maxNodes < 1 {
+		return out, fmt.Errorf("invalid context capture options")
+	}
+	app := axuiautomation.NewApplicationFromPID(pid)
+	if app == nil {
+		return out, ErrContextWindowNotFound
+	}
+	defer app.Close()
+	if err := boundAXTimeout(ctx, app.Root()); err != nil {
+		return out, err
+	}
+	if expected == nil && windowID == 0 {
+		focused := app.FocusedElement()
+		for depth := 0; focused != nil && depth < 64; depth++ {
+			if err := boundAXCalls(ctx, focused, 2); err != nil {
+				focused.Release()
+				return out, err
+			}
+			if focused.Role() == "AXWindow" {
+				expected = focused
+				defer focused.Release()
+				focused = nil
+				break
+			}
+			parent := focused.Parent()
+			focused.Release()
+			focused = parent
+		}
+		if focused != nil {
+			focused.Release()
+		}
+		if expected == nil {
+			return out, ErrContextWindowNotFound
+		}
+	}
+
+	windows := app.WindowList()
+	defer releaseContextElements(windows)
+	index := -1
+	var err error
+	if expected != nil {
+		index, err = matchingWindowIndex(windows, expected)
+	} else {
+		ids := make([]uint32, len(windows))
+		for i, w := range windows {
+			if w != nil {
+				if err := boundAXTimeout(ctx, w); err != nil {
+					return out, err
+				}
+				ids[i] = w.WindowID()
+			}
+		}
+		index, err = exactWindowIndex(ids, windowID)
+	}
+	if err != nil {
+		if expected != nil {
+			return out, errors.Join(ErrContextTargetChanged, err)
+		}
+		return out, errors.Join(ErrContextWindowNotFound, err)
+	}
+	window := windows[index]
+	before, err := windowCaptureGeometry(ctx, window)
+	if err != nil {
+		return out, err
+	}
+	if before.window == 0 {
+		return out, ErrContextWindowNotFound
+	}
+	if err := boundAXTimeout(ctx, window); err != nil {
+		return out, err
+	}
+	out.Window = computeruse.WindowInfo{WindowID: before.window, Title: window.Title(), X: int(math.Round(before.rect.X)), Y: int(math.Round(before.rect.Y)), Width: int(math.Round(before.rect.Width)), Height: int(math.Round(before.rect.Height))}
+	if imageMode != "omit" {
+		if !coregraphics.CGPreflightScreenCaptureAccess() {
+			err = ErrContextImageUnavailable
+		} else {
+			out.PNG, out.Screenshot, err = captureWindow(ctx, window)
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return ContextCapture{}, ctx.Err()
+			}
+			if imageMode == "required" || errors.Is(err, ErrCaptureUnstable) || errors.Is(err, ErrCaptureResourceLimit) {
+				return ContextCapture{}, errors.Join(ErrContextImageUnavailable, err)
+			}
+			out.ImageUnavailable = true
+		}
+	}
+	if out.Screenshot != nil {
+		out.Window.ScreenshotWidth = out.Screenshot.Width
+		out.Window.ScreenshotHeight = out.Screenshot.Height
+		if err := checkCaptureGeometry(out.Screenshot, before); err != nil {
+			return ContextCapture{}, errors.Join(ErrContextTargetChanged, err)
+		}
+	}
+	var walk func(*axuiautomation.Element, int, int, computeruse.CaptureRect) error
+	walk = func(el *axuiautomation.Element, parent, depth int, viewport computeruse.CaptureRect) error {
+		if depth > 128 {
+			return ErrCaptureResourceLimit
+		}
+		if len(out.Nodes) > maxNodes {
+			return nil
+		}
+		if err := boundAXCalls(ctx, el, 16); err != nil {
+			return err
+		}
+		if el.BoolAttribute("AXHidden") {
+			return nil
+		}
+		role, subrole := el.Role(), el.Subrole()
+		frame := el.Frame()
+		if depth > 0 && !contextIntersects(viewport, computeruse.CaptureRect{X: frame.Origin.X, Y: frame.Origin.Y, Width: frame.Size.Width, Height: frame.Size.Height}) {
+			return nil
+		}
+		if role == "AXScrollArea" {
+			r := computeruse.CaptureRect{X: frame.Origin.X, Y: frame.Origin.Y, Width: frame.Size.Width, Height: frame.Size.Height}
+			x, y := math.Max(viewport.X, r.X), math.Max(viewport.Y, r.Y)
+			viewport = computeruse.CaptureRect{X: x, Y: y, Width: math.Min(viewport.X+viewport.Width, r.X+r.Width) - x, Height: math.Min(viewport.Y+viewport.Height, r.Y+r.Height) - y}
+		}
+		if role == "" {
+			return ErrContextTreeUnavailable
+		}
+		value, secure := contextValue(role, subrole, el.Value)
+		if !secure && (role == "AXTextArea" || role == "AXWebArea") {
+			value = visibleElementText(ctx, el)
+		}
+		// Visible-range reads set their own per-call timeout. Restore a shared
+		// budget for the remaining attributes and child-list requests.
+		if err := boundAXCalls(ctx, el, 7); err != nil {
+			return err
+		}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure}
+		n.Value = value
+		out.Nodes = append(out.Nodes, n)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if len(out.Nodes) > maxNodes {
+			return nil
+		}
+		if el.ChildCount() > 10001 {
+			return ErrCaptureResourceLimit
+		}
+		children := el.Children()
+		defer releaseContextElements(children)
+		if len(children) > 10001 {
+			return ErrCaptureResourceLimit
+		}
+		for _, child := range children {
+			if child != nil && len(out.Nodes) <= maxNodes {
+				if err := walk(child, n.Index, depth+1, viewport); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	if err := walk(window, -1, 0, before.rect); err != nil {
+		return ContextCapture{}, err
+	}
+	if len(out.Nodes) == 0 {
+		return ContextCapture{}, ErrContextTreeUnavailable
+	}
+	after, err := windowCaptureGeometry(ctx, window)
+	if err != nil {
+		return ContextCapture{}, err
+	}
+	if !before.equal(after) {
+		return ContextCapture{}, ErrContextTargetChanged
+	}
+	if err := boundAXTimeout(ctx, app.Root()); err != nil {
+		return ContextCapture{}, err
+	}
+	current := app.WindowList()
+	_, err = matchingWindowIndex(current, window)
+	releaseContextElements(current)
+	if err != nil {
+		return ContextCapture{}, errors.Join(ErrContextTargetChanged, err)
+	}
+	if err := boundAXTimeout(ctx, window); err != nil {
+		return ContextCapture{}, err
+	}
+	if !window.Exists() {
+		return ContextCapture{}, ErrContextTargetChanged
+	}
+	if err := ctx.Err(); err != nil {
+		return ContextCapture{}, err
+	}
+	return out, nil
+}
+
+func releaseContextElements(elements []*axuiautomation.Element) {
+	for _, el := range elements {
+		if el != nil {
+			el.Release()
+		}
+	}
+}
+
+// contextValue classifies secure controls before invoking the value accessor.
+func contextValue(role, subrole string, read func() string) (string, bool) {
+	if role == "AXSecureTextField" || subrole == "AXSecureTextField" {
+		return "", true
+	}
+	switch role {
+	case "AXStaticText", "AXTextField", "AXSearchField", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXSlider", "AXValueIndicator", "AXComboBox":
+		return read(), false
+	}
+	return "", false
+}
+
+func contextIntersects(a, b computeruse.CaptureRect) bool {
+	return finiteRect(b) && b.X < a.X+a.Width && a.X < b.X+b.Width && b.Y < a.Y+a.Height && a.Y < b.Y+b.Height
+}

@@ -1,0 +1,490 @@
+package appshot
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"image/png"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tmc/apple/coregraphics"
+	"github.com/tmc/apple/x/axuiautomation"
+	"github.com/tmc/axmcp/internal/computeruse"
+	"github.com/tmc/axmcp/internal/computeruse/appstate"
+	"github.com/tmc/axmcp/internal/ui"
+)
+
+// TestNativeFixture is opt-in because it opens controlled AppKit windows. It
+// never prompts for permissions; grant the test host permissions in advance.
+func TestNativeFixture(t *testing.T) {
+	if os.Getenv("AXMCP_APPSHOT_NATIVE_TEST") != "1" {
+		t.Skip("set AXMCP_APPSHOT_NATIVE_TEST=1 to compile and open the controlled AppKit fixture")
+	}
+	if !ui.IsTrusted() {
+		t.Skip("host lacks Accessibility permission; no permission prompt requested")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(home, "tmp", "axmcp-appshot-validation")
+	if err := os.MkdirAll(base, 0700); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(base, "fixture-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if !t.Failed() && os.Getenv("AXMCP_APPSHOT_NATIVE_KEEP_ARTIFACTS") != "1" {
+			_ = os.RemoveAll(dir)
+		}
+	}()
+	bundle := filepath.Join(dir, "AppshotFixture.app", "Contents")
+	if err := os.MkdirAll(filepath.Join(bundle, "MacOS"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	plist := `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleExecutable</key><string>AppshotFixture</string><key>CFBundleIdentifier</key><string>dev.tmc.axmcp.appshotfixture</string><key>CFBundleName</key><string>AppshotFixture</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>`
+	if err := os.WriteFile(filepath.Join(bundle, "Info.plist"), []byte(plist), 0600); err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(bundle, "MacOS", "AppshotFixture")
+	source := os.Getenv("AXMCP_APPSHOT_FIXTURE_SOURCE")
+	if source == "" {
+		source = "testdata/AppshotFixture.swift"
+	}
+	build := exec.Command("swiftc", source, "-o", binary)
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("compile fixture: %v: %s", err, out)
+	}
+	fixtureLogPath := filepath.Join(dir, "fixture.log")
+	fixtureLog, err := os.OpenFile(fixtureLogPath, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fixtureLog.Close()
+	cmd := exec.Command(binary, dir)
+	cmd.Stdout, cmd.Stderr = fixtureLog, fixtureLog
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	// Fixture setup is separate from each capture request deadline.
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "ready")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("fixture did not become ready; diagnostics=%s", fixtureLogPath)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	selector := strconv.Itoa(cmd.Process.Pid)
+	apps, err := appstate.ListApps(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := resolveRunningApp(apps, selector)
+	if err != nil {
+		t.Fatalf("fixture app registration: %v", err)
+	}
+	if resolved.BundleID != "dev.tmc.axmcp.appshotfixture" {
+		t.Fatalf("fixture bundle identity=%q", resolved.BundleID)
+	}
+	app := axuiautomation.NewApplicationFromPID(int32(cmd.Process.Pid))
+	if app == nil {
+		t.Fatal("connect fixture")
+	}
+	defer app.Close()
+	windows := app.WindowList()
+	defer func() {
+		for _, w := range windows {
+			if w != nil {
+				w.Release()
+			}
+		}
+	}()
+	if len(windows) != 2 {
+		t.Fatalf("window count=%d want 2", len(windows))
+	}
+	ids := map[uint32]bool{}
+	for _, w := range windows {
+		id := w.WindowID()
+		if id == 0 || ids[id] {
+			t.Fatalf("invalid fixture window ID %d", id)
+		}
+		ids[id] = true
+		result, err := Capture(context.Background(), selector, id, Options{Image: "omit"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.Window.WindowID != id || result.Window.Title != "Appshot Same Title" || result.Image != nil {
+			t.Fatalf("window metadata=%+v image=%v", result.Window, result.Image)
+		}
+		if !strings.Contains(result.Context, "appshot-distinctive-window-") {
+			t.Fatal("distinctive AX text missing")
+		}
+		if strings.Contains(result.Context, "appshot-offscreen-document-secret") {
+			t.Fatal("offscreen editor value leaked")
+		}
+		if !strings.Contains(result.Context, "appshot-visible-editor") {
+			t.Log("fixture editor visible range unavailable; visible editor extraction unqualified")
+		}
+		if strings.Contains(result.Context, "appshot-secret-must-never-appear") || result.Tree.OmittedSecureValues == 0 {
+			t.Fatal("secure value omission failed")
+		}
+		if !coregraphics.CGPreflightScreenCaptureAccess() {
+			t.Log("host lacks Screen Recording permission; required/image/scale qualification unavailable")
+			continue
+		}
+		for _, mode := range []string{"auto", "required"} {
+			image, err := Capture(context.Background(), selector, id, Options{Image: mode}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if image.Image == nil || len(image.PNG) == 0 {
+				t.Fatalf("%s image missing", mode)
+			}
+			if err := ValidatePNG(image.PNG, &image.Image.Metadata); err != nil {
+				t.Fatal(err)
+			}
+
+			assertFixturePixels(t, image, dir)
+			if image.Image.Metadata.TargetWindow != id {
+				t.Fatal("image target mismatch")
+			}
+		}
+	}
+	start, err := ReadProcessStart(cmd.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(t *testing.T, command string) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(dir, "completed"))
+		// Publish a complete command; the fixture polls concurrently.
+		pending := filepath.Join(dir, "command.pending")
+		if err := os.WriteFile(pending, []byte(command), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(pending, filepath.Join(dir, "command")); err != nil {
+			t.Fatal(err)
+		}
+		until := time.Now().Add(5 * time.Second)
+		for {
+			if data, err := os.ReadFile(filepath.Join(dir, "completed")); err == nil && strings.TrimSpace(string(data)) == command {
+				return
+			}
+			if time.Now().After(until) {
+				t.Fatalf("fixture command %s did not complete", command)
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+	}
+
+	t.Run("focus preservation", func(t *testing.T) {
+		focus := func() (uint32, bool) {
+			t.Helper()
+			el := app.FocusedElement()
+			if el == nil {
+				t.Fatal("fixture focused element unavailable")
+			}
+			defer el.Release()
+			id := el.WindowID()
+			if id == 0 {
+				t.Fatal("fixture focused window unavailable")
+			}
+			return id, app.Root().BoolAttribute("AXFrontmost")
+		}
+		before, frontmost := focus()
+		if !ids[before] {
+			t.Fatal("fixture focus is outside retained windows")
+		}
+		for _, w := range windows {
+			if w.WindowID() == before {
+				continue
+			}
+			for _, mode := range []string{"omit", "required"} {
+				if mode == "required" && !coregraphics.CGPreflightScreenCaptureAccess() {
+					t.Skip("Screen Recording permission missing; image focus preservation unqualified")
+				}
+				if _, err := Capture(context.Background(), selector, w.WindowID(), Options{Image: mode}, nil); err != nil {
+					t.Fatal(err)
+				}
+				after, active := focus()
+				if after != before || active != frontmost {
+					t.Fatalf("%s capture changed focus: window %d -> %d frontmost %t -> %t", mode, before, after, frontmost, active)
+				}
+			}
+		}
+	})
+
+	t.Run("sheet", func(t *testing.T) {
+		send(t, "sheet")
+		defer send(t, "close-sheet")
+		found := false
+		for _, w := range windows {
+			r, err := Capture(context.Background(), selector, w.WindowID(), Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(r.Context, "appshot-distinctive-sheet") {
+				found = true
+				if !coregraphics.CGPreflightScreenCaptureAccess() {
+					t.Skip("Screen Recording permission missing; sheet pixels unqualified")
+				}
+				shot, err := Capture(context.Background(), selector, w.WindowID(), Options{Image: "required"}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(shot.Context, "appshot-distinctive-sheet") {
+					t.Fatal("sheet context missing from image capture")
+				}
+				decoded, err := png.Decode(bytes.NewReader(shot.PNG))
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Color conversion may give cyan a nonzero red component.
+				marked := 0
+				for y := decoded.Bounds().Min.Y; y < decoded.Bounds().Max.Y; y++ {
+					for x := decoded.Bounds().Min.X; x < decoded.Bounds().Max.X; x++ {
+						r, g, b, _ := decoded.At(x, y).RGBA()
+						if g > 50000 && b > 50000 && int64(g)-int64(r) > 20000 && int64(b)-int64(r) > 20000 {
+							marked++
+						}
+					}
+				}
+				if marked < 100 {
+					_ = os.WriteFile(filepath.Join(dir, "failed-sheet.png"), shot.PNG, 0600)
+					t.Fatalf("sheet pixel marker missing: pixels=%d diagnostic=%s", marked, dir)
+				}
+			}
+		}
+		if !found {
+			t.Skip("AppKit did not expose sheet in selected window AX subtree; sheet coverage unqualified")
+		}
+	})
+	t.Run("moving capture", func(t *testing.T) {
+		if !coregraphics.CGPreflightScreenCaptureAccess() {
+			t.Skip("Screen Recording permission missing; movement during pixel capture unqualified")
+		}
+		send(t, "drift")
+		defer send(t, "stop-drift")
+		rejected := false
+		for attempt := 0; attempt < 3; attempt++ {
+			_, err := Capture(context.Background(), selector, windows[0].WindowID(), Options{Image: "required"}, nil)
+			if ErrorCode(err) == "target_changed" || ErrorCode(err) == "capture_unstable" {
+				rejected = true
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !rejected {
+			t.Skip("no geometry change observed across bounded captures; movement rejection unqualified")
+		}
+	})
+	for _, command := range []string{"minimize", "occlude"} {
+		t.Run(command, func(t *testing.T) {
+			if !coregraphics.CGPreflightScreenCaptureAccess() {
+				t.Skip("Screen Recording permission missing; pixel behavior unqualified")
+			}
+			send(t, command)
+			if command == "minimize" {
+				defer send(t, "restore")
+			}
+			r, err := Capture(context.Background(), selector, windows[0].WindowID(), Options{Image: "required"}, nil)
+			if err != nil {
+				if ErrorCode(err) == "" {
+					t.Fatal(err)
+				}
+				t.Logf("explicit unsupported case: %s", ErrorCode(err))
+				return
+			}
+			if err := ValidatePNG(r.PNG, &r.Image.Metadata); err != nil {
+				t.Fatal(err)
+			}
+			assertFixturePixels(t, r, dir)
+		})
+	}
+	t.Run("mixed displays", func(t *testing.T) {
+		if !coregraphics.CGPreflightScreenCaptureAccess() {
+			t.Skip("Screen Recording permission missing; mixed-display pixels unqualified")
+		}
+		var screens []struct {
+			DisplayID uint32  `json:"display_id"`
+			Scale     float64 `json:"scale"`
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "screens.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &screens); err != nil {
+			t.Fatal(err)
+		}
+		byScale := make(map[float64]bool)
+		byID := make(map[uint32]bool)
+		for _, screen := range screens {
+			byScale[screen.Scale] = true
+			byID[screen.DisplayID] = true
+		}
+		if len(byID) < 2 {
+			t.Skip("host has fewer than two displays; multi-display mapping unqualified")
+		}
+		// Select by the fixture's AX marker, independently of WindowList order.
+		var id uint32
+		for _, window := range windows {
+			shot, err := Capture(context.Background(), selector, window.WindowID(), Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(shot.Context, "appshot-distinctive-window-0") {
+				id = window.WindowID()
+			}
+		}
+		if id == 0 {
+			t.Fatal("fixture window marker missing")
+		}
+		for _, screen := range screens {
+			send(t, "display "+strconv.FormatUint(uint64(screen.DisplayID), 10))
+			var placement struct {
+				DisplayID uint32                  `json:"display_id"`
+				WindowID  uint32                  `json:"window_id"`
+				Scale     float64                 `json:"scale"`
+				Rect      computeruse.CaptureRect `json:"rect"`
+			}
+			data, err := os.ReadFile(filepath.Join(dir, "placement.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(data, &placement); err != nil {
+				t.Fatal(err)
+			}
+			if placement.DisplayID != screen.DisplayID || placement.WindowID != id || placement.Scale != screen.Scale {
+				t.Fatalf("fixture placement=%+v screen=%+v", placement, screen)
+			}
+			shot, err := Capture(context.Background(), selector, id, Options{Image: "required"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if shot.Image == nil || !strings.Contains(shot.Context, "appshot-distinctive-window-0") {
+				t.Fatal("mixed-display context/image missing")
+			}
+			meta := shot.Image.Metadata
+			if err := ValidatePNG(shot.PNG, &meta); err != nil {
+				t.Fatal(err)
+			}
+			if meta.TargetWindow != id || math.Abs(meta.GlobalRect.X-placement.Rect.X) > 1 || math.Abs(meta.GlobalRect.Y-placement.Rect.Y) > 1 || math.Abs(meta.GlobalRect.Width-placement.Rect.Width) > 1 || math.Abs(meta.GlobalRect.Height-placement.Rect.Height) > 1 {
+				t.Fatalf("AX/fixture geometry diverged: metadata=%+v placement=%+v", meta, placement)
+			}
+			if math.Abs(float64(meta.Width)-placement.Rect.Width*placement.Scale) > 1 || math.Abs(float64(meta.Height)-placement.Rect.Height*placement.Scale) > 1 {
+				t.Fatalf("mixed-display pixel scale diverged: metadata=%+v placement=%+v", meta, placement)
+			}
+			contained := false
+			for _, display := range meta.Displays {
+				if display.ID == screen.DisplayID {
+					r := meta.GlobalRect
+					d := display.Bounds
+					contained = r.X >= d.X && r.Y >= d.Y && r.X+r.Width <= d.X+d.Width && r.Y+r.Height <= d.Y+d.Height
+				}
+			}
+			if !contained {
+				t.Fatal("selected display does not contain fixture window")
+			}
+			assertFixturePixels(t, shot, dir)
+			out := filepath.Join(dir, "mixed-display-"+strconv.FormatUint(uint64(screen.DisplayID), 10))
+			if err := Export(context.Background(), out, shot); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("display=%d backing_scale=%g PNG=%dx%d rect=%+v artifacts=%s", screen.DisplayID, placement.Scale, meta.Width, meta.Height, meta.GlobalRect, out)
+		}
+		t.Run("mixed backing scales", func(t *testing.T) {
+			if len(byScale) < 2 {
+				t.Skip("host displays have one backing scale; mixed-scale mapping unqualified")
+			}
+		})
+	})
+	// Replacement keeps the same title while invalidating the retained AX ref.
+	send(t, "replace")
+	changed := false
+	for _, w := range windows {
+		_, err := CaptureWindow(context.Background(), computeruse.AppInfo{PID: cmd.Process.Pid}, w, start, Options{Image: "omit"}, nil)
+		if ErrorCode(err) == "target_changed" {
+			changed = true
+		} else if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !changed {
+		t.Fatal("same-title replacement did not invalidate retained window")
+	}
+
+	t.Run("app exit", func(t *testing.T) {
+		send(t, "exit")
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("fixture exit timed out")
+		}
+		until := time.Now().Add(5 * time.Second)
+		for {
+			_, err := ReadProcessStart(cmd.Process.Pid)
+			if err != nil {
+				break
+			}
+			if time.Now().After(until) {
+				t.Fatal("fixture process did not exit")
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		_, err := CaptureWindow(context.Background(), computeruse.AppInfo{PID: cmd.Process.Pid}, windows[0], start, Options{Image: "omit"}, nil)
+		if ErrorCode(err) != "target_changed" {
+			t.Fatalf("exited target error=%v", err)
+		}
+	})
+	t.Run("app restart PID reuse", func(t *testing.T) {
+		t.Skip("controlled PID reuse cannot be forced on host; injected process-birth regression covers changed instance")
+	})
+
+}
+
+func assertFixturePixels(t *testing.T, result Result, dir string) {
+	t.Helper()
+	decoded, err := png.Decode(bytes.NewReader(result.PNG))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMagenta := strings.Contains(result.Context, "appshot-distinctive-window-0")
+	marked := 0
+	bounds := decoded.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y += 2 {
+		for x := bounds.Min.X; x < bounds.Max.X; x += 2 {
+			r, g, b, _ := decoded.At(x, y).RGBA()
+			if wantMagenta && r > 50000 && b > 50000 && g < 20000 {
+				marked++
+			}
+			if !wantMagenta && r > 50000 && g > 50000 && b < 30000 {
+				marked++
+			}
+		}
+	}
+	if marked < 100 {
+		_ = os.WriteFile(filepath.Join(dir, "failed-marker.png"), result.PNG, 0600)
+		t.Fatalf("selected-window pixel marker missing: marker pixels=%d magenta=%v diagnostic=%s", marked, wantMagenta, filepath.Join(dir, "failed-marker.png"))
+	}
+
+}
