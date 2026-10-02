@@ -1,8 +1,9 @@
 import AppKit
+import WebKit
 
 // A controlled capture target. All commands arrive through its private control
 // directory; it never reads user documents or clipboard contents.
-final class Fixture: NSObject, NSApplicationDelegate {
+final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var windows: [NSWindow] = []
     var counter = 0
     var drifting = false
@@ -10,6 +11,12 @@ final class Fixture: NSObject, NSApplicationDelegate {
     let directory: URL
 
     init(directory: URL) { self.directory = directory }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+            try? Data("web".utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         FileHandle.standardError.write(Data("fixture: applicationDidFinishLaunching\n".utf8))
@@ -94,6 +101,23 @@ final class Fixture: NSObject, NSApplicationDelegate {
                     }
                     try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
                 }
+                return
+            case "web":
+                let web = WKWebView(frame: windows[0].contentView!.bounds)
+                web.navigationDelegate = self
+                windows[0].contentView = web
+                windows[0].orderFront(nil)
+                web.loadHTMLString("""
+                    <!doctype html><html><head><title>Controlled appshot web fixture</title></head>
+                    <body style="height:2300px">
+                    <h1>appshot-web-visible-heading</h1>
+                    <button>appshot-web-visible-button</button>
+                    <input type="password" value="appshot-web-secure-secret" aria-label="Fixture password">
+                    <p style="display:none">appshot-web-hidden-secret</p>
+                    <p style="position:absolute;top:2000px">appshot-web-offscreen-secret</p>
+                    <script>const secret = "appshot-web-script-secret";</script>
+                    </body></html>
+                    """, baseURL: nil)
                 return
             case "replace":
                 windows[0].close()

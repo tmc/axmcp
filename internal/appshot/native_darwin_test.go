@@ -416,6 +416,49 @@ func TestNativeFixture(t *testing.T) {
 			}
 		})
 	})
+	t.Run("web content", func(t *testing.T) {
+		send(t, "web")
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		found := false
+		for !found && ctx.Err() == nil {
+			for _, w := range windows {
+				shot, err := Capture(ctx, selector, w.WindowID(), Options{Image: "omit"}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "web-window-"+strconv.FormatUint(uint64(w.WindowID()), 10)+".txt"), []byte(shot.Context), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(shot.Context, "AXWebArea") {
+					continue
+				}
+				found = true
+				if err := os.WriteFile(filepath.Join(dir, "web-context.txt"), []byte(shot.Context), 0600); err != nil {
+					t.Fatal(err)
+				}
+				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button"} {
+					if !strings.Contains(shot.Context, marker) {
+						t.Fatalf("visible web marker %s missing; diagnostic=%s", marker, dir)
+					}
+				}
+				for _, marker := range []string{"appshot-web-hidden-secret", "appshot-web-offscreen-secret", "appshot-web-script-secret", "appshot-web-secure-secret"} {
+					if strings.Contains(shot.Context, marker) {
+						t.Fatalf("web context disclosed %s; diagnostic=%s", marker, dir)
+					}
+				}
+				if shot.Tree.OmittedSecureValues == 0 {
+					t.Fatal("web password omission was not exercised")
+				}
+			}
+			if !found {
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
+		if !found {
+			t.Fatalf("controlled web area absent; diagnostic=%s", dir)
+		}
+	})
 	// Replacement keeps the same title while invalidating the retained AX ref.
 	send(t, "replace")
 	changed := false
