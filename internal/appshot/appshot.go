@@ -50,6 +50,7 @@ type Node struct {
 	computeruse.ElementNode
 	SecureValue     bool   `json:"secure_value,omitempty"`
 	RoleDescription string `json:"role_description,omitempty"`
+	URL             string `json:"url,omitempty"`
 }
 
 // TreeInfo reports traversal and formatting limits.

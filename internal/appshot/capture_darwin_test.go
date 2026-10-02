@@ -33,7 +33,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 				if tt.change == "cancel" {
 					cancel()
 				}
-				return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}, RoleDescription: "standard window"}}}, nil
+				return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}, RoleDescription: "standard window", URL: "https://example.invalid/"}}}, nil
 			}}
 			o := Options{Image: "omit"}
 			if tt.change == "screen" {
@@ -53,7 +53,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 			if tt.code != "" && (r.Context != "" || r.PNG != nil) {
 				t.Fatal("failed capture leaked content")
 			}
-			if tt.code == "" && (auth != 2 || !strings.Contains(r.Context, `role_description="standard window"`)) {
+			if tt.code == "" && (auth != 2 || !strings.Contains(r.Context, `role_description="standard window"`) || !strings.Contains(r.Context, `url="https://example.invalid/"`)) {
 				t.Fatalf("auth checks=%d context=%q", auth, r.Context)
 			}
 		})

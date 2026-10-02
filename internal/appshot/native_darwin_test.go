@@ -437,7 +437,7 @@ func TestNativeFixture(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(dir, "web-context.txt"), []byte(shot.Context), 0600); err != nil {
 					t.Fatal(err)
 				}
-				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button"} {
+				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", `url="https://example.invalid/appshot-fixture"`} {
 					if !strings.Contains(shot.Context, marker) {
 						t.Fatalf("visible web marker %s missing; diagnostic=%s", marker, dir)
 					}

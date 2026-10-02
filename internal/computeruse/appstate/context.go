@@ -16,6 +16,7 @@ type ContextNode struct {
 	computeruse.ElementNode
 	SecureValue     bool
 	RoleDescription string
+	URL             string
 }
 
 // ContextCapture owns no accessibility handles or action-session authority.
@@ -165,10 +166,13 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		}
 		// Visible-range reads set their own per-call timeout. Restore a shared
 		// budget for the remaining attributes and child-list requests.
-		if err := boundAXCalls(ctx, el, 8); err != nil {
+		if err := boundAXCalls(ctx, el, 9); err != nil {
 			return err
 		}
 		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, RoleDescription: el.RoleDescription()}
+		if !secure && (role == "AXWebArea" || role == "AXLink") {
+			n.URL = contextElementURL(el)
+		}
 		n.Value = value
 		out.Nodes = append(out.Nodes, n)
 		if err := ctx.Err(); err != nil {

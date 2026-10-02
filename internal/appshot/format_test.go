@@ -560,3 +560,21 @@ func TestFormatRoleDescription(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatURL(t *testing.T) {
+	for _, tc := range []struct {
+		name, url, want string
+		truncated       bool
+	}{
+		{"URL", "https://example.invalid/?a=1&b=2", `url="https://example.invalid/?a=1&amp;b=2"`, false},
+		{"budget", strings.Repeat("x", 1025), "[accessibility tree truncated]", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o, _ := (Options{Image: "omit", MaxTextBytes: 1024}).Normalize()
+			text, info, err := format(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, []Node{{ElementNode: computeruse.ElementNode{Role: "AXWebArea", ParentIndex: -1}, URL: tc.url}}, o)
+			if err != nil || !strings.Contains(text, tc.want) || info.Truncated != tc.truncated || len(text) > o.MaxTextBytes {
+				t.Fatalf("text=%q info=%+v error=%v", text, info, err)
+			}
+		})
+	}
+}

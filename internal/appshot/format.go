@@ -70,7 +70,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 		}
 		info.NodeCount++
 		secure := n.SecureValue || strings.Contains(strings.ToLower(n.Role), "secure")
-		if len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || len(n.Identifier) > o.MaxTextBytes || (!secure && len(n.Value) > o.MaxTextBytes) {
+		if len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || len(n.Identifier) > o.MaxTextBytes || (!secure && len(n.Value) > o.MaxTextBytes) {
 			info.Truncated = true
 			info.Limit = "max_text_bytes"
 			break
@@ -84,7 +84,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			depth = 64
 		}
 		line := strings.Repeat("  ", depth) + fmt.Sprintf("[%d] %s", i, normalized(n.Role))
-		for _, f := range []struct{ name, value string }{{"role_description", n.RoleDescription}, {"title", n.Title}, {"description", n.Description}, {"identifier", n.Identifier}} {
+		for _, f := range []struct{ name, value string }{{"role_description", n.RoleDescription}, {"title", n.Title}, {"description", n.Description}, {"identifier", n.Identifier}, {"url", n.URL}} {
 			if f.value != "" {
 				line += " " + f.name + "=" + strconv.Quote(normalized(f.value))
 			}

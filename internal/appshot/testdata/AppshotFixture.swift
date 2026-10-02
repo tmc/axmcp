@@ -117,7 +117,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     <p style="position:absolute;top:2000px">appshot-web-offscreen-secret</p>
                     <script>const secret = "appshot-web-script-secret";</script>
                     </body></html>
-                    """, baseURL: nil)
+                    """, baseURL: URL(string: "https://example.invalid/appshot-fixture"))
                 return
             case "replace":
                 windows[0].close()
