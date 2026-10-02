@@ -32,6 +32,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             content.addSubview(text)
             let input = NSTextField(frame: NSRect(x: 20, y: 95, width: 260, height: 28))
             input.placeholderString = "appshot-placeholder-hint"
+            input.setAccessibilityValueDescription("appshot-value-description-hint")
             content.addSubview(input)
             let marker = NSBox(frame: NSRect(x: 20, y: 50, width: 80, height: 40))
             marker.boxType = .custom
@@ -43,6 +44,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             secure.stringValue = "appshot-secret-must-never-appear"
             secure.placeholderString = "appshot-secure-placeholder-secret"
             secure.toolTip = "appshot-secure-help-secret"
+            secure.setAccessibilityValueDescription("appshot-secure-value-description-secret")
             content.addSubview(secure)
             let scroll = NSScrollView(frame: NSRect(x: 300, y: 50, width: 150, height: 150))
             scroll.hasVerticalScroller = true
