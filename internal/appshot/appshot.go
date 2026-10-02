@@ -48,7 +48,8 @@ type ProcessStart struct {
 // Node is a plain accessibility value with explicit secure-value omission.
 type Node struct {
 	computeruse.ElementNode
-	SecureValue bool `json:"secure_value,omitempty"`
+	SecureValue     bool   `json:"secure_value,omitempty"`
+	RoleDescription string `json:"role_description,omitempty"`
 }
 
 // TreeInfo reports traversal and formatting limits.

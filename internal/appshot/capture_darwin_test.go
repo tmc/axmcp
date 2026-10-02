@@ -3,6 +3,7 @@ package appshot
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tmc/apple/x/axuiautomation"
@@ -32,7 +33,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 				if tt.change == "cancel" {
 					cancel()
 				}
-				return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}}, nil
+				return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}, RoleDescription: "standard window"}}}, nil
 			}}
 			o := Options{Image: "omit"}
 			if tt.change == "screen" {
@@ -52,7 +53,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 			if tt.code != "" && (r.Context != "" || r.PNG != nil) {
 				t.Fatal("failed capture leaked content")
 			}
-			if tt.code == "" && (auth != 2 || r.Context == "") {
+			if tt.code == "" && (auth != 2 || !strings.Contains(r.Context, `role_description="standard window"`)) {
 				t.Fatalf("auth checks=%d context=%q", auth, r.Context)
 			}
 		})

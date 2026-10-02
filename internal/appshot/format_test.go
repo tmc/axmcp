@@ -537,3 +537,26 @@ func TestExportDestinationAppears(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatRoleDescription(t *testing.T) {
+	for _, tc := range []struct {
+		name, description, want string
+		truncated               bool
+	}{
+		{"web area", "HTML content", `role_description="HTML content"`, false},
+		{"escaping", "HTML <& content", `role_description="HTML &lt;&amp; content"`, false},
+		{"absent", "", "[0] AXWebArea enabled=false settable=false", false},
+		{"budget", strings.Repeat("x", 1025), "[accessibility tree truncated]", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o, err := (Options{Image: "omit", MaxTextBytes: 1024}).Normalize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			text, info, err := format(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, []Node{{ElementNode: computeruse.ElementNode{Role: "AXWebArea", ParentIndex: -1}, RoleDescription: tc.description}}, o)
+			if err != nil || !strings.Contains(text, tc.want) || info.Truncated != tc.truncated || len(text) > o.MaxTextBytes {
+				t.Fatalf("text=%q info=%+v error=%v", text, info, err)
+			}
+		})
+	}
+}

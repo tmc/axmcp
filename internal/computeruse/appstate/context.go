@@ -14,7 +14,8 @@ import (
 // ContextNode contains plain capture-local data and a secure-value omission marker.
 type ContextNode struct {
 	computeruse.ElementNode
-	SecureValue bool
+	SecureValue     bool
+	RoleDescription string
 }
 
 // ContextCapture owns no accessibility handles or action-session authority.
@@ -164,10 +165,10 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		}
 		// Visible-range reads set their own per-call timeout. Restore a shared
 		// budget for the remaining attributes and child-list requests.
-		if err := boundAXCalls(ctx, el, 7); err != nil {
+		if err := boundAXCalls(ctx, el, 8); err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, RoleDescription: el.RoleDescription()}
 		n.Value = value
 		out.Nodes = append(out.Nodes, n)
 		if err := ctx.Err(); err != nil {
