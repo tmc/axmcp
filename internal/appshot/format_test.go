@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -576,5 +577,42 @@ func TestFormatURL(t *testing.T) {
 				t.Fatalf("text=%q info=%+v error=%v", text, info, err)
 			}
 		})
+	}
+}
+
+func TestFormatDescriptiveAttributes(t *testing.T) {
+	for _, field := range []string{"help", "placeholder", "value_description"} {
+		for _, tc := range []struct {
+			name, value       string
+			secure, truncated bool
+		}{
+			{"escaping", "help <& \"hint\"", false, false},
+			{"budget", strings.Repeat("x", 1025), false, true},
+			{"secure", "secret-must-not-appear", true, false},
+		} {
+			t.Run(field+"/"+tc.name, func(t *testing.T) {
+				n := Node{ElementNode: computeruse.ElementNode{Role: "AXTextField", ParentIndex: -1}, SecureValue: tc.secure}
+				switch field {
+				case "help":
+					n.Help = tc.value
+				case "placeholder":
+					n.Placeholder = tc.value
+				case "value_description":
+					n.ValueDescription = tc.value
+				}
+				o, _ := (Options{Image: "omit", MaxTextBytes: 1024}).Normalize()
+				text, info, err := format(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, []Node{n}, o)
+				if err != nil || info.Truncated != tc.truncated || len(text) > o.MaxTextBytes {
+					t.Fatalf("format=%q info=%+v error=%v", text, info, err)
+				}
+				if tc.secure {
+					if strings.Contains(text, tc.value) || strings.Contains(text, field+"=") {
+						t.Fatal("secure description leaked")
+					}
+				} else if !tc.truncated && !strings.Contains(text, field+"="+body(strconv.Quote(tc.value))) {
+					t.Fatalf("missing escaped attribute: %q", text)
+				}
+			})
+		}
 	}
 }

@@ -138,7 +138,7 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	}
 	nodes := make([]Node, len(raw.Nodes))
 	for i, n := range raw.Nodes {
-		nodes[i] = Node{ElementNode: n.ElementNode, SecureValue: n.SecureValue, RoleDescription: n.RoleDescription, URL: n.URL}
+		nodes[i] = Node{ElementNode: n.ElementNode, SecureValue: n.SecureValue, RoleDescription: n.RoleDescription, URL: n.URL, Help: n.Help, Placeholder: n.Placeholder, ValueDescription: n.ValueDescription}
 	}
 	result, err := Build(app, raw.Window, start, nodes, raw.PNG, raw.Screenshot, o, started, time.Now().UTC())
 	if err != nil {

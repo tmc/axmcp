@@ -135,6 +135,16 @@ func TestNativeFixture(t *testing.T) {
 		if !strings.Contains(result.Context, "appshot-distinctive-window-") {
 			t.Fatal("distinctive AX text missing")
 		}
+		for _, marker := range []string{`help="appshot-help-hint"`, `placeholder="appshot-placeholder-hint"`} {
+			if !strings.Contains(result.Context, marker) {
+				t.Fatalf("native descriptive attribute missing: %s", marker)
+			}
+		}
+		for _, marker := range []string{"appshot-secure-placeholder-secret", "appshot-secure-help-secret"} {
+			if strings.Contains(result.Context, marker) {
+				t.Fatal("secure descriptive attribute leaked")
+			}
+		}
 		if strings.Contains(result.Context, "appshot-offscreen-document-secret") {
 			t.Fatal("offscreen editor value leaked")
 		}

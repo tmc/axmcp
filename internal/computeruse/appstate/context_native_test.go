@@ -77,7 +77,7 @@ func TestContextNativeTimeoutReset(t *testing.T) {
 	restored := false
 	for _, values := range updates {
 		for i := 1; i < len(values); i++ {
-			if values[i-1] == axTimeout && values[i] > 0 && values[i] <= 10.0/9 && values[i] > 10.0/16 {
+			if values[i-1] == axTimeout && values[i] > 0 && values[i] <= 10.0/12 && values[i] > 10.0/16 {
 				restored = true
 			}
 		}

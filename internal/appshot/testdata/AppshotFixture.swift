@@ -28,7 +28,11 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             window.contentView = content
             let text = NSTextField(labelWithString: "appshot-distinctive-window-\(index)")
             text.frame = NSRect(x: 20, y: 230, width: 420, height: 28)
+            text.toolTip = "appshot-help-hint"
             content.addSubview(text)
+            let input = NSTextField(frame: NSRect(x: 20, y: 95, width: 260, height: 28))
+            input.placeholderString = "appshot-placeholder-hint"
+            content.addSubview(input)
             let marker = NSBox(frame: NSRect(x: 20, y: 50, width: 80, height: 40))
             marker.boxType = .custom
             marker.isTransparent = false
@@ -37,6 +41,8 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             content.addSubview(marker)
             let secure = NSSecureTextField(frame: NSRect(x: 20, y: 180, width: 260, height: 28))
             secure.stringValue = "appshot-secret-must-never-appear"
+            secure.placeholderString = "appshot-secure-placeholder-secret"
+            secure.toolTip = "appshot-secure-help-secret"
             content.addSubview(secure)
             let scroll = NSScrollView(frame: NSRect(x: 300, y: 50, width: 150, height: 150))
             scroll.hasVerticalScroller = true
