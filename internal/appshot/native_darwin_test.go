@@ -129,6 +129,9 @@ func TestNativeFixture(t *testing.T) {
 		if result.Window.WindowID != id || result.Window.Title != "Appshot Same Title" || result.Image != nil {
 			t.Fatalf("window metadata=%+v image=%v", result.Window, result.Image)
 		}
+		if !strings.Contains(result.Context, `[0] AXWindow role_description="`) {
+			t.Fatal("native window role description missing")
+		}
 		if !strings.Contains(result.Context, "appshot-distinctive-window-") {
 			t.Fatal("distinctive AX text missing")
 		}
