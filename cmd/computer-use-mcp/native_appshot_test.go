@@ -49,6 +49,7 @@ func (w *appshotTestWindows) CaptureAppshot(ctx context.Context, index int, opti
 func appshotNativeFixture(t *testing.T) (*nativeRunner, *appshotTestBackend, *appshotTestWindows) {
 	t.Helper()
 	r, b := newDiscoveryTestRunner(t)
+	b.target.Window.Width, b.target.Window.Height = 2, 1
 	backend := &appshotTestBackend{nativeDiscoveryTestBackend: b}
 	r.backend = backend
 	windows := &appshotTestWindows{nativeTestWindowSet: &nativeTestWindowSet{done: make(chan struct{}), targets: []nativeTarget{b.target}}}

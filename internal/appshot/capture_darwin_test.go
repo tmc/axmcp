@@ -110,7 +110,7 @@ func TestCaptureInitialPermissions(t *testing.T) {
 				screenTrusted: func() bool { screens++; return tc.screen },
 				capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 					captures++
-					raw := appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 7}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-initial-marker"}}}}
+					raw := appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-initial-marker"}}}}
 					if tc.policy == "required" {
 						raw.PNG, raw.Screenshot = pixels, metadata
 					}

@@ -28,7 +28,7 @@ func appshotFixture(t *testing.T) appshot.Result {
 	}
 	pixels := buf.Bytes()
 	metadata := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(pixels)), Width: 4, Height: 4, SourceKind: "window", TargetWindow: 7, GlobalRect: computeruse.CaptureRect{Width: 2, Height: 2}, ScaleX: 2, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 2, Height: 2}, PixelWidth: 4, PixelHeight: 4}}}
-	result, err := appshot.Build(computeruse.AppInfo{Name: "Fixture", BundleID: "com.example.fixture", PID: 123}, computeruse.WindowInfo{WindowID: 7, Title: "counter <1>"}, appshot.ProcessStart{Seconds: 1}, []appshot.Node{{ElementNode: computeruse.ElementNode{Index: 0, ParentIndex: -1, Role: "AXWindow", Title: "counter <1>"}}}, pixels, metadata, appshot.Options{}, time.Now().UTC(), time.Now().UTC())
+	result, err := appshot.Build(computeruse.AppInfo{Name: "Fixture", BundleID: "com.example.fixture", PID: 123}, computeruse.WindowInfo{WindowID: 7, Title: "counter <1>", Width: 2, Height: 2}, appshot.ProcessStart{Seconds: 1}, []appshot.Node{{ElementNode: computeruse.ElementNode{Index: 0, ParentIndex: -1, Role: "AXWindow", Title: "counter <1>"}}}, pixels, metadata, appshot.Options{}, time.Now().UTC(), time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}

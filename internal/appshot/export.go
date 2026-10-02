@@ -89,6 +89,9 @@ func exportChecked(ctx context.Context, directory string, result Result, check f
 		if err := ValidatePNG(result.PNG, &result.Image.Metadata); err != nil {
 			return err
 		}
+		if err := validateWindowImage(result.Window, &result.Image.Metadata); err != nil {
+			return err
+		}
 	}
 	if err = write("context.txt", []byte(result.Context)); err != nil {
 		return err

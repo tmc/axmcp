@@ -134,7 +134,7 @@ func TestPNGTrailingDataPublication(t *testing.T) {
 
 func TestBuildCopies(t *testing.T) {
 	d, m := testPNG(t)
-	r, e := Build(computeruse.AppInfo{}, computeruse.WindowInfo{WindowID: 7}, ProcessStart{}, []Node{{}}, d, m, Options{}, time.Now(), time.Now())
+	r, e := Build(computeruse.AppInfo{}, computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, ProcessStart{}, []Node{{}}, d, m, Options{}, time.Now(), time.Now())
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -268,7 +268,7 @@ func TestExportWriteFailureCleanup(t *testing.T) {
 			defer os.RemoveAll(base)
 			data, meta := testPNG(t)
 			now := time.Now()
-			shot, err := Build(computeruse.AppInfo{}, computeruse.WindowInfo{WindowID: 7}, ProcessStart{}, []Node{{}}, data, meta, Options{Image: "required"}, now, now)
+			shot, err := Build(computeruse.AppInfo{}, computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, ProcessStart{}, []Node{{}}, data, meta, Options{Image: "required"}, now, now)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -34,6 +34,9 @@ func ToolResult(result Result) (*mcp.CallToolResult, error) {
 		if err := ValidatePNG(result.PNG, &result.Image.Metadata); err != nil {
 			return nil, err
 		}
+		if err := validateWindowImage(result.Window, &result.Image.Metadata); err != nil {
+			return nil, err
+		}
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
@@ -197,6 +200,9 @@ func ModelInputs(tool *mcp.CallToolResult) ([]ModelInput, error) {
 		return nil, errors.New("appshot image missing or mismatched")
 	}
 	if err := ValidatePNG(image.Data, &result.Image.Metadata); err != nil {
+		return nil, err
+	}
+	if err := validateWindowImage(result.Window, &result.Image.Metadata); err != nil {
 		return nil, err
 	}
 	inputs = append(inputs, ModelInput{Type: "input_image", ImageURL: "data:image/png;base64," + base64.StdEncoding.EncodeToString(image.Data), Detail: "original"})

@@ -121,6 +121,8 @@ func ErrorCode(err error) string {
 }
 
 // Build copies and validates a capture before formatting its attachment context.
+// Image captures require logical window geometry matching the rounded capture
+// rectangle. Zero screenshot dimensions are filled from the validated PNG.
 func Build(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, nodes []Node, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time) (Result, error) {
 	o, err := options.Normalize()
 	if err != nil {
@@ -143,6 +145,15 @@ func Build(app computeruse.AppInfo, window computeruse.WindowInfo, birth Process
 		}
 		if metadata.TargetWindow != window.WindowID {
 			return Result{}, NewError("target_changed", errors.New("image belongs to another window"))
+		}
+		if r.Window.ScreenshotWidth == 0 {
+			r.Window.ScreenshotWidth = metadata.Width
+		}
+		if r.Window.ScreenshotHeight == 0 {
+			r.Window.ScreenshotHeight = metadata.Height
+		}
+		if err := validateWindowImage(r.Window, metadata); err != nil {
+			return Result{}, err
 		}
 		m := *metadata
 		m.Displays = append([]computeruse.DisplayInfo(nil), metadata.Displays...)

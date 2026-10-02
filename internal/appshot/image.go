@@ -50,3 +50,13 @@ func ValidatePNG(data []byte, m *computeruse.ScreenshotInfo) error {
 	}
 	return nil
 }
+
+func validateWindowImage(w computeruse.WindowInfo, m *computeruse.ScreenshotInfo) error {
+	if m == nil || w.WindowID != m.TargetWindow || w.Width <= 0 || w.Height <= 0 ||
+		float64(w.X) != math.Round(m.GlobalRect.X) || float64(w.Y) != math.Round(m.GlobalRect.Y) ||
+		float64(w.Width) != math.Round(m.GlobalRect.Width) || float64(w.Height) != math.Round(m.GlobalRect.Height) ||
+		w.ScreenshotWidth != m.Width || w.ScreenshotHeight != m.Height {
+		return NewError("image_unavailable", errors.New("window and image geometry mismatch"))
+	}
+	return nil
+}

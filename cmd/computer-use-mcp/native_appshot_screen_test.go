@@ -101,7 +101,7 @@ func TestNativeAppshotScreenRevocationAfterEncoding(t *testing.T) {
 			}
 			data := pixels.Bytes()
 			target := w.targets[0]
-			meta := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 1, Height: 1}, ScaleX: 2, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
+			meta := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 2, Height: 1}, ScaleX: 1, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
 			w.captureShot = func(context.Context) (appshot.Result, error) {
 				now := time.Now()
 				return appshot.Build(target.App, target.Window, target.Start, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, data, meta, appshot.Options{Image: policy}, now, now)
@@ -185,7 +185,7 @@ func TestNativeAppshotWireFinalGate(t *testing.T) {
 				}
 				data := pixels.Bytes()
 				target := windows.targets[0]
-				meta := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 1, Height: 1}, ScaleX: 2, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
+				meta := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 2, Height: 1}, ScaleX: 1, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
 				windows.captureShot = func(context.Context) (appshot.Result, error) {
 					now := time.Now()
 					return appshot.Build(target.App, target.Window, target.Start, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-final-gate-marker"}}}, data, meta, appshot.Options{Image: policy}, now, now)
@@ -280,7 +280,7 @@ func TestNativeAppshotWireCaptureAuthorization(t *testing.T) {
 								return appshot.Result{}, err
 							}
 							data = pixels.Bytes()
-							metadata = &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 1, Height: 1}, ScaleX: 2, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
+							metadata = &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 2, Height: 1}, ScaleX: 1, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
 						}
 						now := time.Now()
 						shot, err := appshot.Build(target.App, target.Window, target.Start, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-capture-gate-marker"}}}, data, metadata, appshot.Options{Image: policy}, now, now)
@@ -469,7 +469,7 @@ func TestNativeAppshotWireFinalCancellation(t *testing.T) {
 				}
 				data := pixels.Bytes()
 				target := windows.targets[0]
-				meta := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 1, Height: 1}, ScaleX: 2, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
+				meta := &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", sha256.Sum256(data)), Width: 2, Height: 2, SourceKind: "window", TargetWindow: target.Window.WindowID, GlobalRect: computeruse.CaptureRect{Width: 2, Height: 1}, ScaleX: 1, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, Bounds: computeruse.CaptureRect{Width: 100, Height: 100}, PixelWidth: 200, PixelHeight: 200}}}
 				now := time.Now()
 				shot, err := appshot.Build(target.App, target.Window, target.Start, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-final-cancellation-marker"}}}, data, meta, appshot.Options{Image: policy}, now, now)
 				if err != nil {
