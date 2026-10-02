@@ -113,6 +113,7 @@ func registerAXTools(s *mcp.Server) {
 	registerAXFocus(s)
 	registerAXListWindows(s)
 	registerAXScreenshot(s)
+	registerAXAppshot(s)
 	registerAXOCR(s)
 	registerAXOCRDiff(s)
 	registerAXInteractionTools(s)

@@ -6,14 +6,17 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"log/slog"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -259,12 +262,30 @@ func main() {
 		cfg = cfg.WithDebug()
 	}
 	cfg.BundleID = bundleID
+	if len(args) > 0 && args[0] == "appshot" {
+		// The CLI must forward its child's exit status to the caller.
+		// Direct execution retains the signed bundle and terminal streams.
+		cfg.ForceDirectExecution = true
+	}
 	cfg = macsigning.Configure(cfg)
 	ui.ConfigureIdentity(appName, cfg.BundleID)
 	permissions.ConfigureIdentity(appName, cfg.BundleID)
 
 	if err := macgo.Start(cfg); err != nil {
 		log.Fatalf("macgo start failed: %v", err)
+	}
+	if len(args) > 0 && args[0] == "appshot" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		err := runAppshotCLI(ctx, args[1:], os.Stdout, os.Stderr)
+		stop()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			if errors.Is(err, context.Canceled) {
+				os.Exit(130)
+			}
+			os.Exit(1)
+		}
+		return
 	}
 	if tryDirectWindowScreenshot(args) {
 		return
