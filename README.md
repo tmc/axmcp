@@ -44,6 +44,12 @@ xcmcp --enable-asc-tools     # App Store Connect + altool
 
 Or turn toolsets on and off dynamically inside a session via `list_toolsets` and `enable_toolset`.
 
+## Appshots
+
+Capture a running window as immutable accessibility text and an optional PNG with
+`ax_appshot`, `native_appshot`, or `axmcp appshot`. See [appshots](docs/appshots.md)
+for usage and [validation](docs/appshots-validation.md) for tested behavior and limits.
+
 ## Requirements
 
 - macOS with Xcode installed.
