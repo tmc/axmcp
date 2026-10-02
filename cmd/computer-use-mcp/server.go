@@ -51,6 +51,7 @@ var nativeTools = map[string]bool{
 	"native_revoke_approval":  true,
 	"native_request_approval": true,
 	"native_discover":         true,
+	"native_appshot":          true,
 	"native_select":           true,
 	"native_release":          true,
 	"native_observe":          true,

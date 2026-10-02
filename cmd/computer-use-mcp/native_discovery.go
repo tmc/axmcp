@@ -138,7 +138,7 @@ func (r *nativeRunner) discover(ctx context.Context, req *mcp.CallToolRequest, i
 		if err != nil {
 			return err
 		}
-		if out.Permissions.Pending || !out.Approval.Approved {
+		if !out.Permissions.AccessibilityGranted || !out.Approval.Approved {
 			if err := ctx.Err(); err != nil {
 				return err
 			}

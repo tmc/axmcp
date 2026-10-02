@@ -8,10 +8,27 @@ import (
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/session"
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
+	"github.com/tmc/axmcp/internal/ui"
 )
 
 func (b *nativeOSBackend) DiscoveryAccess(ctx context.Context, app computeruse.AppInfo) (computeruse.PermissionState, computeruse.ApprovalState, error) {
 	permissions := currentPermissions()
+	if b.rt == nil || b.rt.approvals == nil {
+		return permissions, computeruse.ApprovalState{}, fmt.Errorf("app approval store unavailable")
+	}
+	state, err := b.rt.approvals.Status(ctx, app.BundleID)
+	return permissions, state, err
+}
+
+func (b *nativeOSBackend) AppshotAccess(ctx context.Context, app computeruse.AppInfo, screen bool) (computeruse.PermissionState, computeruse.ApprovalState, error) {
+	if screen {
+		return b.DiscoveryAccess(ctx, app)
+	}
+	if err := ctx.Err(); err != nil {
+		return computeruse.PermissionState{}, computeruse.ApprovalState{}, err
+	}
+	granted := ui.IsTrusted()
+	permissions := computeruse.PermissionState{AccessibilityGranted: granted, Pending: !granted}
 	if b.rt == nil || b.rt.approvals == nil {
 		return permissions, computeruse.ApprovalState{}, fmt.Errorf("app approval store unavailable")
 	}

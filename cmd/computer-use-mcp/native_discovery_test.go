@@ -29,7 +29,7 @@ type nativeTestWindowSet struct {
 }
 
 func (b *nativeDiscoveryTestBackend) DiscoveryAccess(ctx context.Context, app computeruse.AppInfo) (computeruse.PermissionState, computeruse.ApprovalState, error) {
-	return computeruse.PermissionState{Pending: b.deny}, computeruse.ApprovalState{Approved: !b.deny}, ctx.Err()
+	return computeruse.PermissionState{AccessibilityGranted: !b.deny, ScreenRecordingGranted: !b.deny, Pending: b.deny}, computeruse.ApprovalState{Approved: !b.deny}, ctx.Err()
 }
 func (b *nativeDiscoveryTestBackend) Discover(ctx context.Context, app computeruse.AppInfo, limit int) (nativeWindowSet, error) {
 	s := &nativeTestWindowSet{done: make(chan struct{}), capture: b.capture}

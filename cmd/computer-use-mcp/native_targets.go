@@ -81,7 +81,7 @@ func (r *nativeRunner) selectTarget(ctx context.Context, req *mcp.CallToolReques
 			if err != nil {
 				return err
 			}
-			if permissions.Pending || !approval.Approved {
+			if !permissions.AccessibilityGranted || !approval.Approved {
 				return fmt.Errorf("native selection requires current permissions and app approval")
 			}
 			return nil

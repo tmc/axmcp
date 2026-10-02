@@ -9,15 +9,13 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tmc/axmcp/internal/appshot"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/input"
 	"github.com/tmc/axmcp/internal/computeruse/session"
 )
 
-type nativeStart struct {
-	Seconds      int64 `json:"seconds"`
-	Microseconds int64 `json:"microseconds"`
-}
+type nativeStart = appshot.ProcessStart
 type nativeTarget struct {
 	App    computeruse.AppInfo
 	Start  nativeStart
@@ -376,6 +374,7 @@ func registerNativeTools(server *mcp.Server, r *nativeRunner) {
 	registerNativeRevokeTool(server, r)
 	registerNativePointerRecoveryTool(server, r)
 	registerNativeTargetTools(server, r)
+	registerNativeAppshotTool(server, r)
 	mcp.AddTool(server, &mcp.Tool{Name: "native_discover", Description: "List windows of exactly one running app without launching, activating, capturing screenshots, or requesting new approval. Returns session-scoped selection_id tokens valid for 60 seconds; a new discovery replaces this client’s previous candidates. At most 128 windows, with truncated=true when more exist. Discovery does not invalidate the current observation.", Annotations: readOnlyToolAnnotations()},
 		func(ctx context.Context, req *mcp.CallToolRequest, in nativeDiscoverInput) (*mcp.CallToolResult, nativeDiscoverOutput, error) {
 			out, err := r.discover(ctx, req, in)
