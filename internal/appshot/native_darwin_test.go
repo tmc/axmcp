@@ -421,6 +421,7 @@ func TestNativeFixture(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
 		found := false
+		var webWindow uint32
 		for !found && ctx.Err() == nil {
 			for _, w := range windows {
 				shot, err := Capture(ctx, selector, w.WindowID(), Options{Image: "omit"}, nil)
@@ -434,15 +435,16 @@ func TestNativeFixture(t *testing.T) {
 					continue
 				}
 				found = true
+				webWindow = w.WindowID()
 				if err := os.WriteFile(filepath.Join(dir, "web-context.txt"), []byte(shot.Context), 0600); err != nil {
 					t.Fatal(err)
 				}
-				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", `url="https://example.invalid/appshot-fixture"`} {
+				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", "appshot-web-visible-link", `url="https://example.invalid/appshot-link?a=1&amp;b=2"`, `url="https://example.invalid/appshot-fixture"`} {
 					if !strings.Contains(shot.Context, marker) {
 						t.Fatalf("visible web marker %s missing; diagnostic=%s", marker, dir)
 					}
 				}
-				for _, marker := range []string{"appshot-web-hidden-secret", "appshot-web-offscreen-secret", "appshot-web-script-secret", "appshot-web-secure-secret"} {
+				for _, marker := range []string{"appshot-web-hidden-secret", "appshot-web-offscreen-secret", "appshot-web-script-secret", "appshot-web-secure-secret", "appshot-web-hidden-url", "appshot-web-offscreen-url"} {
 					if strings.Contains(shot.Context, marker) {
 						t.Fatalf("web context disclosed %s; diagnostic=%s", marker, dir)
 					}
@@ -458,6 +460,30 @@ func TestNativeFixture(t *testing.T) {
 		if !found {
 			t.Fatalf("controlled web area absent; diagnostic=%s", dir)
 		}
+		t.Run("pixels", func(t *testing.T) {
+			if !coregraphics.CGPreflightScreenCaptureAccess() {
+				t.Skip("Screen Recording permission missing; web pixels unqualified")
+			}
+			shot, err := Capture(t.Context(), selector, webWindow, Options{Image: "required"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if shot.Image == nil || !strings.Contains(shot.Context, "appshot-web-visible-heading") {
+				t.Fatal("web text/image pair missing")
+			}
+			assertFixturePixels(t, shot, dir)
+			if err := Export(t.Context(), filepath.Join(dir, "web-image"), shot); err != nil {
+				t.Fatal(err)
+			}
+			tool, err := ToolResult(shot)
+			if err != nil {
+				t.Fatal(err)
+			}
+			inputs, err := ModelInputs(tool)
+			if err != nil || len(inputs) != 2 || inputs[0].Text != shot.Context {
+				t.Fatalf("web model inputs: count=%d err=%v", len(inputs), err)
+			}
+		})
 	})
 	// Replacement keeps the same title while invalidating the retained AX ref.
 	send(t, "replace")
@@ -514,7 +540,7 @@ func assertFixturePixels(t *testing.T, result Result, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantMagenta := strings.Contains(result.Context, "appshot-distinctive-window-0")
+	wantMagenta := strings.Contains(result.Context, "appshot-distinctive-window-0") || strings.Contains(result.Context, "appshot-web-visible-heading")
 	marked := 0
 	bounds := decoded.Bounds()
 	for y := bounds.Min.Y; y < bounds.Max.Y; y += 2 {

@@ -112,8 +112,12 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     <body style="height:2300px">
                     <h1>appshot-web-visible-heading</h1>
                     <button>appshot-web-visible-button</button>
+                    <a href="https://example.invalid/appshot-link?a=1&amp;b=2">appshot-web-visible-link</a>
                     <input type="password" value="appshot-web-secure-secret" aria-label="Fixture password">
+                    <div role="img" aria-label="appshot-web-pixel-marker" style="width:80px;height:40px;background:rgb(255,0,255)"></div>
                     <p style="display:none">appshot-web-hidden-secret</p>
+                    <a style="display:none" href="https://example.invalid/appshot-web-hidden-url">hidden link</a>
+                    <a style="position:absolute;top:2100px" href="https://example.invalid/appshot-web-offscreen-url">offscreen link</a>
                     <p style="position:absolute;top:2000px">appshot-web-offscreen-secret</p>
                     <script>const secret = "appshot-web-script-secret";</script>
                     </body></html>
