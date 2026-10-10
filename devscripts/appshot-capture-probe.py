@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise shared capture plus primitive MCP/CLI without production probe APIs."""
 import argparse
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -24,9 +25,9 @@ def main():
     if args.count < 1:
         parser.error('--count must be positive')
     root = Path(__file__).resolve().parent.parent
-    scratch_root = Path.home() / 'tmp'
-    scratch_root.mkdir(exist_ok=True)
-    scratch = Path(tempfile.mkdtemp(prefix='axmcp-capture-probe-', dir=scratch_root))
+    scratch_root = Path.home() / 'tmp' / 'axmcp' / (datetime.now().strftime('%Y%m%d') + '-capture-probe')
+    scratch_root.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix='run-', dir=scratch_root))
     replacements = {}
     identities = {'devscripts/appshot-capture-probe.py': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     pairs = [
@@ -76,6 +77,10 @@ def main():
         'scope': '60 controlled cases: shared captureWith plus registered primitive MCP or CLI stdout/export; no physical AX/TCC or process-resolution qualification',
     }
     (scratch / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+    # Retain evidence, but discard generated overlays after hashing them.
+    for path in scratch.glob('*.go'):
+        path.unlink()
+    overlay.unlink()
     print((scratch / 'test.log').read_text(), end='')
     print('receipt:', scratch / 'receipt.json')
     return result.returncode

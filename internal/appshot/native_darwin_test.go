@@ -34,7 +34,7 @@ func TestNativeFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := filepath.Join(home, "tmp", "axmcp-appshot-validation")
+	base := filepath.Join(home, "tmp", "axmcp", time.Now().Format("20060102")+"-native-fixture")
 	if err := os.MkdirAll(base, 0700); err != nil {
 		t.Fatal(err)
 	}
