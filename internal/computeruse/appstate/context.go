@@ -9,7 +9,6 @@ import (
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
-	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
 
 // ContextNode contains capture-local data and a secure-plaintext omission marker.
@@ -150,7 +149,12 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 	if focused != nil {
 		defer focused.Release()
 	}
-	lib, _ := cfhandle.Open()
+	identities, err := newContextIdentities(maxNodes + 1)
+	if err != nil {
+		return ContextCapture{}, err
+	}
+	defer identities.close()
+	lib := identities.lib
 	var walk func(*axuiautomation.Element, int, int, computeruse.CaptureRect) error
 	walk = func(el *axuiautomation.Element, parent, depth int, viewport computeruse.CaptureRect) error {
 		if depth > 128 {
@@ -158,6 +162,13 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		}
 		if len(out.Nodes) > maxNodes {
 			return nil
+		}
+		if el == nil {
+			return ErrContextTreeUnavailable
+		}
+		hash, seen, err := identities.lookup(ctx, el.Ref())
+		if err != nil || seen {
+			return err
 		}
 		if err := boundAXCalls(ctx, el, 16); err != nil {
 			return err
@@ -177,6 +188,9 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		}
 		if role == "" {
 			return ErrContextTreeUnavailable
+		}
+		if err := identities.admit(ctx, el.Ref(), hash); err != nil {
+			return err
 		}
 		var floatValue bool
 		value, secure := contextValue(role, subrole, func() string {
