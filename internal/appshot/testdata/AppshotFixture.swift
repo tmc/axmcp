@@ -7,6 +7,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var windows: [NSWindow] = []
     var counter = 0
     var drifting = false
+    var rolePresenceControls: [NSView] = []
     var smallFrame: NSRect?
     var webCommand = "web"
     var label = NSTextField(labelWithString: "appshot-counter-0")
@@ -91,6 +92,20 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             guard let command = try? String(contentsOf: commandURL, encoding: .utf8) else { return }
             try? FileManager.default.removeItem(at: commandURL)
             switch command.trimmingCharacters(in: .whitespacesAndNewlines) {
+            case "add-role-presence-controls":
+                let button = NSButton(title: "appshot-empty-role-button", target: nil, action: nil)
+                button.frame = NSRect(x: 20, y: 10, width: 210, height: 28)
+                button.setAccessibilityRoleDescription("")
+                let checkbox = NSButton(checkboxWithTitle: "appshot-empty-role-checkbox", target: nil, action: nil)
+                checkbox.frame = NSRect(x: 235, y: 10, width: 240, height: 28)
+                checkbox.setAccessibilityRoleDescription("")
+                for control in [button, checkbox] {
+                    windows[0].contentView!.addSubview(control)
+                    rolePresenceControls.append(control)
+                }
+            case "remove-role-presence-controls":
+                for control in rolePresenceControls { control.removeFromSuperview() }
+                rolePresenceControls.removeAll()
             case "drift": drifting = true
             case "stop-drift": drifting = false
             case "minimize": windows[0].miniaturize(nil)

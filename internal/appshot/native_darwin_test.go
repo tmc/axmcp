@@ -241,6 +241,82 @@ func TestNativeFixture(t *testing.T) {
 		}
 	}
 
+	t.Run("role presence controls", func(t *testing.T) {
+		defer send(t, "remove-role-presence-controls")
+		send(t, "add-role-presence-controls")
+		var raw appstate.ContextCapture
+		var target *axuiautomation.Element
+		for _, w := range windows {
+			capture, err := appstate.CaptureContextWindow(t.Context(), int32(cmd.Process.Pid), w.WindowID(), w, 10000, "omit")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range capture.Nodes {
+				if n.Title == "appshot-empty-role-button" {
+					raw, target = capture, w
+				}
+			}
+		}
+		if target == nil {
+			t.Fatal("owned role-presence controls not found")
+		}
+		shot, err := CaptureWindow(t.Context(), resolved, target, start, Options{Image: "omit"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, control := range []struct{ title, role string }{
+			{"appshot-empty-role-button", "AXButton"},
+			{"appshot-empty-role-checkbox", "AXCheckBox"},
+		} {
+			found := false
+			for _, n := range raw.Nodes {
+				if n.Title != control.title {
+					continue
+				}
+				found = true
+				if n.Role != control.role || n.RoleDescription != "" || !n.RoleDescriptionPresent {
+					t.Fatalf("provider role evidence: %+v", n)
+				}
+				if n.FloatValue || n.Description != "" || n.Help != "" || n.ValueDescription != "" || n.Placeholder != "" || n.URL != "" {
+					t.Fatalf("unexpected control payload: %+v", n)
+				}
+				want := control.title
+				if n.Settable {
+					want = "(settable) " + want
+				}
+				if n.Value != "" {
+					want += ", Value: " + n.Value
+				}
+				rows := 0
+				for _, line := range strings.Split(shot.Context, "\n") {
+					if strings.Contains(line, control.title) {
+						rows++
+						if strings.TrimLeft(line, "\t") != body(want) {
+							t.Fatalf("control row=%q want=%q", line, want)
+						}
+					}
+				}
+				if rows != 1 {
+					t.Fatalf("%s row count=%d", control.title, rows)
+				}
+				t.Logf("provider title=%q role=%s present=%t description=%q settable=%t value=%q", n.Title, n.Role, n.RoleDescriptionPresent, n.RoleDescription, n.Settable, n.Value)
+			}
+			if !found {
+				t.Fatalf("raw control missing: %s", control.title)
+			}
+		}
+		for name, value := range map[string]any{"role-presence-raw.json": raw, "role-presence-result.json": shot} {
+			data, err := json.MarshalIndent(value, "", "  ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Logf("role-presence evidence=%s", dir)
+	})
+
 	t.Run("retained full text", func(t *testing.T) {
 		for _, w := range windows {
 			shot, err := CaptureWindow(t.Context(), resolved, w, start, Options{Image: "omit"}, nil)
