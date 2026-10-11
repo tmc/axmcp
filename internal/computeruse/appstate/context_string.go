@@ -6,6 +6,8 @@ import (
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
 
+var contextStringCopy = axuiautomation.AXUIElementCopyAttributeValue
+
 // contextElementString copies a bounded string under the caller's AX budget.
 // It does not stringify values of other Core Foundation types.
 func contextElementString(el *axuiautomation.Element, name string) string {
@@ -19,10 +21,11 @@ func contextElementString(el *axuiautomation.Element, name string) string {
 	attr := corefoundation.CFStringCreateWithCString(0, name, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	defer lib.Release(uintptr(attr))
 	var value uintptr
-	if axuiautomation.AXUIElementCopyAttributeValue(el.Ref(), uintptr(attr), &value) != 0 || value == 0 {
+	status := contextStringCopy(el.Ref(), uintptr(attr), &value)
+	defer lib.Release(value)
+	if status != 0 || value == 0 {
 		return ""
 	}
-	defer lib.Release(value)
 	return contextStringValue(value)
 }
 
