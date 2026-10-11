@@ -583,6 +583,15 @@ func TestNativeFixture(t *testing.T) {
 				if !strings.Contains(shot.Context, wantRow) {
 					t.Fatalf("native web row mismatch; diagnostic=%s\ngot %s\nwant %s", dir, shot.Context, wantRow)
 				}
+				// The oracle's fixture used a distinct title/app name for safe
+				// native-preview ownership. Normalize only those framing names.
+				expectedBody := strings.ReplaceAll(string(recorded), "Appshot Web Native Probe", shot.Window.Title)
+				expectedBody = strings.Replace(expectedBody, "App: AppshotWebFixture.", "App: "+shot.App.Name+".", 1)
+				expectedContext := contextHeader(shot.App, shot.Window, nil) + body(expectedBody) + "\n</appshot>"
+				if shot.Context != expectedContext {
+					t.Fatalf("whole native web body mismatch; diagnostic=%s\ngot %s\nwant %s", dir, shot.Context, expectedContext)
+				}
+
 				found = true
 				webWindow = w.WindowID()
 				if err := os.WriteFile(filepath.Join(dir, "web-context.txt"), []byte(shot.Context), 0600); err != nil {

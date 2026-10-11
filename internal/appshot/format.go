@@ -61,6 +61,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	selectedText := ""
 	focusedRow := ""
 	retained := nativeRetainedRows(nodes, o.MaxNodes)
+	lifted := nativeWebWrappers(nodes, o.MaxNodes)
 	for i, n := range nodes {
 		if i >= o.MaxNodes {
 			info.Truncated = true
@@ -74,6 +75,9 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			depth = d + 1
 		}
 		depths[n.Index] = depth
+		if lifted[i] {
+			depths[n.Index] = depth - 1
+		}
 		if depth > 64 {
 			depth = 64
 		}
