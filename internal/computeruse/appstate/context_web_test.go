@@ -297,14 +297,14 @@ func TestWebAttachmentSelection(t *testing.T) {
 				lib.Retain(value)
 				return value, nil
 			}
-			got, focused, err := webAttachmentSelection(tt.role, tt.subrole, read, lib)
+			got, focused, err := webAttachmentSelection(context.Background(), tt.role, tt.subrole, read, nil, lib)
 			if focused != (tt.focused && tt.err == nil && tt.reads == 2) || got != tt.want || !errors.Is(err, tt.err) || calls != tt.reads {
 				t.Fatalf("got %q err=%v reads=%d; want %q err=%v reads=%d", got, err, calls, tt.want, tt.err, tt.reads)
 			}
 		})
 	}
 	calls := 0
-	_, _, err = webAttachmentSelection("AXTextField", "", func(string) (uintptr, error) { calls++; return 0, context.Canceled }, lib)
+	_, _, err = webAttachmentSelection(context.Background(), "AXTextField", "", func(string) (uintptr, error) { calls++; return 0, context.Canceled }, nil, lib)
 	if !errors.Is(err, context.Canceled) || calls != 1 {
 		t.Fatalf("canceled err=%v reads=%d", err, calls)
 	}

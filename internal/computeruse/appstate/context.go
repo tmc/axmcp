@@ -197,10 +197,13 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		focusedNode := len(out.Nodes) < maxNodes && focused != nil && lib != nil && lib.Equal(el.Ref(), focused.Ref())
 		var selectionErr error
 		selectedText := contextSelectedText(role, secure, focusedNode, func() string {
-			if selectionErr = boundAXCalls(ctx, el, 1); selectionErr != nil {
-				return ""
+			read := func(name string) (uintptr, error) { return selectionAttribute(ctx, el.Ref(), name, 0, lib) }
+			parameter := func(name string, marker uintptr) (uintptr, error) {
+				return selectionAttribute(ctx, el.Ref(), name, marker, lib)
 			}
-			return contextElementString(el, "AXSelectedText")
+			text, err := selectionText(ctx, read, parameter, lib)
+			selectionErr = err
+			return text
 		})
 		if selectionErr != nil {
 			return selectionErr

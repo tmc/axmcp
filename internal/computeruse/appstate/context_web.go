@@ -228,7 +228,9 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text, sele
 					r.attachment += ": " + fields[2]
 				}
 				r.attachment += "]"
-				selected, focused, e := webAttachmentSelection(fields[3], fields[1], read, lib)
+				selected, focused, e := webAttachmentSelection(ctx, fields[3], fields[1], func(name string) (uintptr, error) { return selectionAttribute(ctx, ref, name, 0, lib) }, func(name string, marker uintptr) (uintptr, error) {
+					return selectionAttribute(ctx, ref, name, marker, lib)
+				}, lib)
 				if e != nil {
 					return "", "", nil, false, e
 				}
@@ -349,7 +351,7 @@ func webURL(url string) string {
 
 // webAttachmentSelection reads only a focused, nonsecure textual attachment.
 // The caller must first validate the reference's document ancestry.
-func webAttachmentSelection(role, subrole string, read func(string) (uintptr, error), lib *cfhandle.Library) (string, bool, error) {
+func webAttachmentSelection(ctx context.Context, role, subrole string, read func(string) (uintptr, error), parameter func(string, uintptr) (uintptr, error), lib *cfhandle.Library) (string, bool, error) {
 	if role == "AXSecureTextField" || subrole == "AXSecureTextField" {
 		return "", false, nil
 	}
@@ -366,26 +368,8 @@ func webAttachmentSelection(role, subrole string, read func(string) (uintptr, er
 	if focused == 0 || contextCFTypeID(focused) != uintptr(corefoundation.CFBooleanGetTypeID()) || !corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(focused)) {
 		return "", false, nil
 	}
-	selected, err := read("AXSelectedText")
-	defer lib.Release(selected)
-	if err != nil {
-		return "", false, err
-	}
-	if selected == 0 {
-		return "", true, nil
-	}
-	if contextCFTypeID(selected) != uintptr(corefoundation.CFStringGetTypeID()) {
-		return "", false, ErrContextTreeUnavailable
-	}
-	length := corefoundation.CFStringGetLength(corefoundation.CFStringRef(selected))
-	if length < 0 || length > 16384 {
-		return "", false, ErrCaptureResourceLimit
-	}
-	text := contextStringValue(selected)
-	if length > 0 && text == "" {
-		return "", false, ErrContextTreeUnavailable
-	}
-	return text, true, nil
+	text, err := selectionText(ctx, read, parameter, lib)
+	return text, err == nil, err
 }
 
 // webAttachmentFocus is limited to the observed nonsecure, empty-selection field.
