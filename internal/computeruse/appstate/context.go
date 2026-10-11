@@ -181,7 +181,8 @@ func CaptureContextWindow(ctx context.Context, info computeruse.AppInfo, windowI
 		if err != nil || seen {
 			return err
 		}
-		if err := boundAXCalls(ctx, el, 16); err != nil {
+		// Reserve one additional attribute call for a date value's components.
+		if err := boundAXCalls(ctx, el, 17); err != nil {
 			return err
 		}
 		if el.BoolAttribute("AXHidden") {

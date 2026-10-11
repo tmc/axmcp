@@ -20,7 +20,9 @@ func TestCaptureContextValueTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := contextValueCopy
-	t.Cleanup(func() { contextValueCopy = old })
+	oldDate := contextDateCopy
+	contextDateCopy = func(uintptr, uintptr, *uintptr) axuiautomation.AXError { return contextAXNoValue }
+	t.Cleanup(func() { contextValueCopy = old; contextDateCopy = oldDate })
 	integer := int64(7)
 	floating := math.NaN()
 	i := corefoundation.CFNumberCreate(0, corefoundation.KCFNumberSInt64Type, unsafe.Pointer(&integer))
@@ -28,6 +30,11 @@ func TestCaptureContextValueTypes(t *testing.T) {
 	empty := corefoundation.CFStringCreateWithCString(0, "", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	long := corefoundation.CFStringCreateWithCString(0, strings.Repeat("x", 16385), corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	date := corefoundation.CFDateCreate(0, 0)
+	dateFunctions := dateTestFunctions(t)
+	dateText, dateErr := dateFunctions.format(context.Background(), uintptr(date), 2)
+	if dateErr != nil {
+		t.Fatal(dateErr)
+	}
 	urlText := corefoundation.CFStringCreateWithCString(0, "https://example.invalid", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	url := corefoundation.CFURLCreateWithString(0, urlText, 0)
 	for _, ref := range []uintptr{uintptr(i), uintptr(f), uintptr(empty), uintptr(long), uintptr(date), uintptr(urlText), uintptr(url)} {
@@ -52,7 +59,7 @@ func TestCaptureContextValueTypes(t *testing.T) {
 		{"oversized legacy string", uintptr(long), "AXTextField", "", "", "string", false},
 		{"nonfinite float", uintptr(f), "AXSlider", "", "", "float", false},
 		{"boolean", uintptr(corefoundation.KCFBooleanTrue), "AXCheckBox", "", "on", "boolean", false},
-		{"date", uintptr(date), "AXTextField", "", "", "date", false},
+		{"date", uintptr(date), "AXTextField", "", dateText, "date", false},
 		{"unknown", uintptr(url), "AXTextField", "", "", "unknown", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

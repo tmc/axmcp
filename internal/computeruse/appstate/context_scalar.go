@@ -73,7 +73,30 @@ func captureContextValue(ctx context.Context, ref uintptr, role, subrole string,
 	if role == "AXTextArea" {
 		scalar.text = contextStringValue(value)
 	} else {
-		scalar.text, scalar.floating = contextScalarValue(value)
+		f, loadErr := loadContextDateFunctions()
+		if err := ctx.Err(); err != nil {
+			return contextScalar{}, err
+		}
+		isDate := false
+		if loadErr == nil {
+			kind := f.typeID(value)
+			if err := ctx.Err(); err != nil {
+				return contextScalar{}, err
+			}
+			dateType := f.getDateType()
+			if err := ctx.Err(); err != nil {
+				return contextScalar{}, err
+			}
+			isDate = kind == dateType
+		}
+		if isDate {
+			scalar.text, err = captureContextDate(ctx, ref, value, lib)
+			if err != nil {
+				return contextScalar{}, err
+			}
+		} else {
+			scalar.text, scalar.floating = contextScalarValue(value)
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return contextScalar{}, err
