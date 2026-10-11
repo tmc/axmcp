@@ -12,9 +12,10 @@ import (
 	"github.com/tmc/axmcp/internal/ui"
 )
 
-// TestContextNativeTimeoutReset runs only against an explicitly supplied
-// controlled AppshotFixture process; it never requests system permissions.
-func TestContextNativeTimeoutReset(t *testing.T) {
+// TestContextNativeWebTimeoutReset runs only against an explicitly supplied
+// controlled AppshotFixture process with web content loaded. It never requests
+// system permissions.
+func TestContextNativeWebTimeoutReset(t *testing.T) {
 	if os.Getenv("AXMCP_APPSHOT_NATIVE_TEST") != "1" {
 		t.Skip("controlled native fixture not requested")
 	}
@@ -57,22 +58,26 @@ func TestContextNativeTimeoutReset(t *testing.T) {
 		updates[ref] = append(updates[ref], seconds)
 		return original(ref, seconds)
 	}
-	visible := false
+	web, heading := false, false
 	for _, window := range windows {
 		capture, err := CaptureContextWindow(ctx, int32(pid), window.WindowID(), window, 2000, "omit")
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, node := range capture.Nodes {
-			if node.Role == "AXTextArea" && strings.Contains(node.Value, "appshot-visible-editor") {
-				visible = true
+			if node.Role == "AXWebArea" {
+				web = true
+			}
+			if strings.Contains(node.Value, "appshot-web-visible-heading") {
+				heading = true
 			}
 		}
 	}
-	if !visible {
-		t.Fatal("fixture visible text was not exercised")
+	if !web || !heading {
+		t.Fatal("controlled web fixture not supplied; visible-range reset unqualified")
 	}
-	// A visible-range request installs a full per-call timeout. On that same
+	// A visible-range attempt installs a full per-call timeout, including when
+	// the provider rejects the advertised-range query. On that same
 	// element, later scalar/child requests must receive a shared budget again.
 	restored := false
 	for _, values := range updates {
@@ -85,5 +90,5 @@ func TestContextNativeTimeoutReset(t *testing.T) {
 	if !restored {
 		t.Fatal("visible text left the full per-call timeout on subsequent reads")
 	}
-	t.Log("visible-range reads restored the grouped attribute budget")
+	t.Log("web visible-range attempts restored the grouped attribute budget")
 }

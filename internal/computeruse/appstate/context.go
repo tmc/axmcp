@@ -177,6 +177,9 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		}
 		var floatValue bool
 		value, secure := contextValue(role, subrole, func() string {
+			if role == "AXTextArea" {
+				return contextElementString(el, "AXValue")
+			}
 			value, floating := contextElementValue(el)
 			floatValue = floating
 			return value
@@ -192,7 +195,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if selectionErr != nil {
 			return selectionErr
 		}
-		if !secure && (role == "AXTextArea" || role == "AXWebArea") {
+		if !secure && role == "AXWebArea" {
 			value = visibleElementText(ctx, el)
 		}
 		// Visible-range reads set their own per-call timeout. Restore a shared
@@ -282,7 +285,7 @@ func contextValue(role, subrole string, read func() string) (string, bool) {
 		return "", true
 	}
 	switch role {
-	case "AXStaticText", "AXTextField", "AXSearchField", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXSlider", "AXScrollBar", "AXSplitter", "AXValueIndicator", "AXComboBox":
+	case "AXTextArea", "AXStaticText", "AXTextField", "AXSearchField", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXSlider", "AXScrollBar", "AXSplitter", "AXValueIndicator", "AXComboBox":
 		return read(), false
 	}
 	return "", false

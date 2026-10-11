@@ -115,6 +115,7 @@ func TestNativeFixture(t *testing.T) {
 	if len(windows) != 2 {
 		t.Fatalf("window count=%d want 2", len(windows))
 	}
+	editorText := "appshot-visible-editor\n" + strings.Repeat("fixture filler line\n", 40) + "appshot-offscreen-document-secret"
 	ids := map[uint32]bool{}
 	for _, w := range windows {
 		id := w.WindowID()
@@ -162,11 +163,11 @@ func TestNativeFixture(t *testing.T) {
 				t.Fatal("secure descriptive attribute leaked")
 			}
 		}
-		if strings.Contains(result.Context, "appshot-offscreen-document-secret") {
-			t.Fatal("offscreen editor value leaked")
+		if !strings.Contains(result.Context, editorText) {
+			t.Fatal("full editor value missing")
 		}
 		if !strings.Contains(result.Context, "appshot-visible-editor") {
-			t.Log("fixture editor visible range unavailable; visible editor extraction unqualified")
+			t.Fatal("full editor prefix missing")
 		}
 		if strings.Contains(result.Context, "appshot-secret-must-never-appear") || result.Tree.OmittedSecureValues == 0 {
 			t.Fatal("secure value omission failed")
@@ -219,6 +220,18 @@ func TestNativeFixture(t *testing.T) {
 			time.Sleep(25 * time.Millisecond)
 		}
 	}
+
+	t.Run("retained full text", func(t *testing.T) {
+		for _, w := range windows {
+			shot, err := CaptureWindow(t.Context(), resolved, w, start, Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(shot.Context, editorText) {
+				t.Fatal("retained-window full editor text missing")
+			}
+		}
+	})
 
 	t.Run("focus framing", func(t *testing.T) {
 		send(t, "focus-window")

@@ -10,6 +10,8 @@ func TestContextValueDoesNotReadSecureValues(t *testing.T) {
 		{"secure role", "AXSecureTextField", "", true},
 		{"secure subrole", "AXTextField", "AXSecureTextField", true},
 		{"plain field", "AXTextField", "", false},
+		{"text area", "AXTextArea", "", false},
+		{"secure text area", "AXTextArea", "AXSecureTextField", true},
 		{"scroll bar", "AXScrollBar", "", false},
 		{"splitter", "AXSplitter", "", false},
 		{"secure scroll bar", "AXScrollBar", "AXSecureTextField", true},
@@ -31,7 +33,7 @@ func TestContextValueDoesNotReadSecureValues(t *testing.T) {
 }
 
 func TestContextValueOmitsAggregateDocuments(t *testing.T) {
-	for _, role := range []string{"AXScrollArea", "AXWebArea", "AXTextArea", "AXGroup"} {
+	for _, role := range []string{"AXScrollArea", "AXWebArea", "AXGroup"} {
 		value, secure := contextValue(role, "", func() string { t.Fatalf("read aggregate value for %s", role); return "hidden document" })
 		if value != "" || secure {
 			t.Fatalf("%s value=%q secure=%v", role, value, secure)

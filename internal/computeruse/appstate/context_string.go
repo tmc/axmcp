@@ -31,17 +31,15 @@ func contextStringValue(value uintptr) string {
 		return ""
 	}
 	s := corefoundation.CFStringRef(value)
-	if corefoundation.CFStringGetLength(s) > 16384 {
+	length := corefoundation.CFStringGetLength(s)
+	if length < 0 || length > 16384 {
 		return ""
 	}
 	buffer := make([]byte, 65537)
-	if !corefoundation.CFStringGetCString(s, &buffer[0], len(buffer), corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8)) {
+	var used corefoundation.CFIndex
+	converted := corefoundation.CFStringGetBytes(s, corefoundation.CFRange{Length: length}, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8), 0, false, buffer, len(buffer), &used)
+	if converted != length || used < 0 || used > len(buffer) {
 		return ""
 	}
-	for i, b := range buffer {
-		if b == 0 {
-			return string(buffer[:i])
-		}
-	}
-	return ""
+	return string(buffer[:used])
 }
