@@ -51,7 +51,7 @@ func TestCaptureContextValueTypes(t *testing.T) {
 		{"empty string", uintptr(empty), "AXTextField", "", "", "string", false},
 		{"oversized legacy string", uintptr(long), "AXTextField", "", "", "string", false},
 		{"nonfinite float", uintptr(f), "AXSlider", "", "", "float", false},
-		{"boolean", uintptr(corefoundation.KCFBooleanTrue), "AXCheckBox", "", "true", "boolean", false},
+		{"boolean", uintptr(corefoundation.KCFBooleanTrue), "AXCheckBox", "", "on", "boolean", false},
 		{"date", uintptr(date), "AXTextField", "", "", "date", false},
 		{"unknown", uintptr(url), "AXTextField", "", "", "unknown", false},
 	} {

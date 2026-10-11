@@ -88,8 +88,8 @@ func TestContextScalarTypes(t *testing.T) {
 	}{
 		{"string", uintptr(s), "scalar café"},
 		{"string zero", uintptr(zero), "0"},
-		{"true", uintptr(corefoundation.KCFBooleanTrue), "true"},
-		{"false", uintptr(corefoundation.KCFBooleanFalse), "false"},
+		{"true", uintptr(corefoundation.KCFBooleanTrue), "on"},
+		{"false", uintptr(corefoundation.KCFBooleanFalse), "off"},
 		{"url", uintptr(u), ""},
 		{"null", 0, ""},
 	} {

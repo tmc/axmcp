@@ -27,7 +27,7 @@ var contextValueCopy = axuiautomation.AXUIElementCopyAttributeValue
 
 // captureContextValue reads AXValue once under the caller's grouped AX budget.
 // It distinguishes observed absence from unavailable metadata and preserves
-// the legacy text conversion, including the text area's typed-string policy.
+// scalar text conversion, including the text area's typed-string policy.
 func captureContextValue(ctx context.Context, ref uintptr, role, subrole string, lib *cfhandle.Library) (scalar contextScalar, err error) {
 	defer func() {
 		if e := ctx.Err(); e != nil {
@@ -90,7 +90,10 @@ func contextScalarValue(value uintptr) (string, bool) {
 	case uintptr(corefoundation.CFStringGetTypeID()):
 		return contextStringValue(value), false
 	case uintptr(corefoundation.CFBooleanGetTypeID()):
-		return strconv.FormatBool(corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(value))), false
+		if corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(value)) {
+			return "on", false
+		}
+		return "off", false
 	case uintptr(corefoundation.CFNumberGetTypeID()):
 		n := corefoundation.CFNumberRef(value)
 		if !corefoundation.CFNumberIsFloatType(n) {
