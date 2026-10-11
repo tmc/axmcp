@@ -673,6 +673,45 @@ func TestNativeFixture(t *testing.T) {
 		}
 		t.Fatalf("controlled style area absent; diagnostic=%s", dir)
 	})
+	t.Run("web selection", func(t *testing.T) {
+		send(t, "web-focus")
+		var f struct{ Want string }
+		recorded, err := os.ReadFile("testdata/native_web_focus.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(recorded, &f); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		for ctx.Err() == nil {
+			for _, w := range windows {
+				shot, err := Capture(ctx, selector, w.WindowID(), Options{Image: "omit"}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(shot.Context, "Controlled appshot web focus") {
+					if strings.Contains(shot.Context, "Selected text:") {
+						t.Fatal("foreign-window web selection")
+					}
+					continue
+				}
+				expected := strings.ReplaceAll(f.Want, "Appshot Focus Native Probe", shot.Window.Title)
+				expected = strings.Replace(expected, "App: AppshotFocusFixture.", "App: "+shot.App.Name+".", 1)
+				want := contextHeader(shot.App, shot.Window, nil) + body(expected) + "\n</appshot>"
+				if shot.Context != want {
+					t.Fatalf("native web selection mismatch; diagnostic=%s\ngot %s\nwant %s", dir, shot.Context, want)
+				}
+				if err = os.WriteFile(filepath.Join(dir, "web-selection-context.txt"), []byte(shot.Context), 0600); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatalf("controlled web focus absent; diagnostic=%s", dir)
+	})
 	// Replacement keeps the same title while invalidating the retained AX ref.
 	send(t, "replace")
 	changed := false

@@ -207,7 +207,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		webDocument := false
 		if !secure && role == "AXWebArea" {
 			var err error
-			value, webDocument, err = webElementText(ctx, el)
+			value, selectedText, webDocument, err = webElementText(ctx, el)
 			if err != nil {
 				return err
 			}

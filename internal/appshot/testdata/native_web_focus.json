@@ -1,0 +1,7 @@
+{
+  "app": "AppshotFocusFixture",
+  "title": "Appshot Focus Native Probe",
+  "selected": "selected",
+  "value": "**focus-heading\n**\n[text field: Controlled focus field]\nfocus-last-paragraph",
+  "want": "Window: \"Appshot Focus Native Probe\", App: AppshotFocusFixture.\nstandard window Appshot Focus Native Probe\n\tscroll area\n\t\tHTML content Description: Controlled appshot web focus, URL: example.invalid/appshot-focus, Value: **focus-heading\n**\n[text field: Controlled focus field]\nfocus-last-paragraph\n\ttext Appshot Focus Native Probe\n\nSelected text: ```\nselected\n```\n\nNote: Pay special attention to the content selected by the user. If the user asks a question or refers to the content they are looking at on-screen, they might be referring to the selected content (but they might be referring to something else that's visible, too)."
+}

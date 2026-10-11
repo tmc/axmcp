@@ -104,13 +104,13 @@ func renderWebText(text string, runs []webRun) (string, error) {
 
 // webElementText reads a bounded attributed document, never aggregate AXValue.
 // An unsupported provider returns ok=false so ordinary visible nodes can remain.
-func webElementText(ctx context.Context, el *axuiautomation.Element) (text string, ok bool, err error) {
+func webElementText(ctx context.Context, el *axuiautomation.Element) (text, selection string, ok bool, err error) {
 	if copyParameterizedAttribute == nil || contextCFTypeID == nil || webRangeType == nil || webElementType == nil {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	lib, err := cfhandle.Open()
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	parameter := func(name string, input uintptr) (uintptr, error) {
 		if err := boundAXTimeout(ctx, el); err != nil {
@@ -127,51 +127,51 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text strin
 	}
 	marker, err := parameter("AXTextMarkerRangeForUIElement", el.Ref())
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	defer lib.Release(marker)
 	if marker == 0 || contextCFTypeID(marker) != webRangeType() {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	count, err := parameter("AXLengthForTextMarkerRange", marker)
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	defer lib.Release(count)
 	length, valid := webDocumentLength(count)
 	if !valid {
-		return "", false, ErrCaptureResourceLimit
+		return "", "", false, ErrCaptureResourceLimit
 	}
 	value, err := parameter("AXAttributedStringForTextMarkerRange", marker)
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	defer lib.Release(value)
 	if value == 0 || contextCFTypeID(value) != uintptr(corefoundation.CFAttributedStringGetTypeID()) {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	attributed := corefoundation.CFAttributedStringRef(value)
 	actualLength := corefoundation.CFAttributedStringGetLength(attributed)
 	if actualLength < 0 || actualLength > 16384 {
-		return "", false, ErrCaptureResourceLimit
+		return "", "", false, ErrCaptureResourceLimit
 	}
 	if actualLength != length {
-		return "", false, ErrContextTreeUnavailable
+		return "", "", false, ErrContextTreeUnavailable
 	}
 	text = contextStringValue(uintptr(corefoundation.CFAttributedStringGetString(attributed)))
 	if length > 0 && text == "" {
-		return "", false, ErrContextTreeUnavailable
+		return "", "", false, ErrContextTreeUnavailable
 	}
 	var runs []webRun
 	metadataBytes := 0
 	for i := 0; i < int(length); {
 		if err := ctx.Err(); err != nil {
-			return "", false, err
+			return "", "", false, err
 		}
 		var span corefoundation.CFRange
 		attrs := corefoundation.CFAttributedStringGetAttributes(attributed, i, &span)
 		if span.Location != i || span.Length <= 0 || span.Length > int(length)-i || attrs == 0 || contextCFTypeID(uintptr(attrs)) != uintptr(corefoundation.CFDictionaryGetTypeID()) {
-			return "", false, ErrContextTreeUnavailable
+			return "", "", false, ErrContextTreeUnavailable
 		}
 		get := func(dict corefoundation.CFDictionaryRef, name string) uintptr {
 			key := corefoundation.CFStringCreateWithCString(0, name, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
@@ -193,25 +193,25 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text strin
 				continue
 			}
 			if contextCFTypeID(ref) != webElementType() {
-				return "", false, ErrContextTreeUnavailable
+				return "", "", false, ErrContextTreeUnavailable
 			}
 			if err := webReferenceWithin(ctx, ref, el.Ref(), lib); err != nil {
-				return "", false, err
+				return "", "", false, err
 			}
 			read := func(key string) (uintptr, error) { return webAttribute(ctx, ref, key, lib) }
 			if name == "AXLink" {
 				v, e := read("AXURL")
 				if e != nil {
-					return "", false, e
+					return "", "", false, e
 				}
 				r.link = contextURLValue(v)
 				lib.Release(v)
 			} else {
-				var fields [3]string
-				for j, key := range []string{"AXRoleDescription", "AXSubrole", "AXDescription"} {
+				var fields [4]string
+				for j, key := range []string{"AXRoleDescription", "AXSubrole", "AXDescription", "AXRole"} {
 					v, e := read(key)
 					if e != nil {
-						return "", false, e
+						return "", "", false, e
 					}
 					fields[j] = contextStringValue(v)
 					lib.Release(v)
@@ -221,27 +221,37 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text strin
 					role = "secure text field"
 				}
 				if role == "" {
-					return "", false, ErrContextTreeUnavailable
+					return "", "", false, ErrContextTreeUnavailable
 				}
 				r.attachment = "[" + role
 				if fields[2] != "" {
 					r.attachment += ": " + fields[2]
 				}
 				r.attachment += "]"
+				selected, e := webAttachmentSelection(fields[3], fields[1], read, lib)
+				if e != nil {
+					return "", "", false, e
+				}
+				if selected != "" {
+					if selection != "" && selection != selected {
+						return "", "", false, ErrContextTreeUnavailable
+					}
+					selection = selected
+				}
 			}
 		}
 		metadataBytes += len(r.link) + len(r.attachment)
-		if metadataBytes > 65536 {
-			return "", false, ErrCaptureResourceLimit
+		if metadataBytes+len(selection) > 65536 {
+			return "", "", false, ErrCaptureResourceLimit
 		}
 		runs = append(runs, r)
 		i = r.end
 	}
 	text, err = renderWebText(text, runs)
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
-	return text, true, ctx.Err()
+	return text, selection, true, ctx.Err()
 }
 
 func webAttribute(ctx context.Context, ref uintptr, name string, lib *cfhandle.Library) (uintptr, error) {
@@ -318,4 +328,45 @@ func webURL(url string) string {
 		return strings.TrimPrefix(url, "https://")
 	}
 	return strings.TrimPrefix(url, "http://")
+}
+
+// webAttachmentSelection reads only a focused, nonsecure textual attachment.
+// The caller must first validate the reference's document ancestry.
+func webAttachmentSelection(role, subrole string, read func(string) (uintptr, error), lib *cfhandle.Library) (string, error) {
+	if role == "AXSecureTextField" || subrole == "AXSecureTextField" {
+		return "", nil
+	}
+	switch role {
+	case "AXTextField", "AXSearchField", "AXTextArea":
+	default:
+		return "", nil
+	}
+	focused, err := read("AXFocused")
+	defer lib.Release(focused)
+	if err != nil {
+		return "", err
+	}
+	if focused == 0 || contextCFTypeID(focused) != uintptr(corefoundation.CFBooleanGetTypeID()) || !corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(focused)) {
+		return "", nil
+	}
+	selected, err := read("AXSelectedText")
+	defer lib.Release(selected)
+	if err != nil {
+		return "", err
+	}
+	if selected == 0 {
+		return "", nil
+	}
+	if contextCFTypeID(selected) != uintptr(corefoundation.CFStringGetTypeID()) {
+		return "", ErrContextTreeUnavailable
+	}
+	length := corefoundation.CFStringGetLength(corefoundation.CFStringRef(selected))
+	if length < 0 || length > 16384 {
+		return "", ErrCaptureResourceLimit
+	}
+	text := contextStringValue(selected)
+	if length > 0 && text == "" {
+		return "", ErrContextTreeUnavailable
+	}
+	return text, nil
 }

@@ -85,7 +85,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			continue
 		}
 		secure := secureNode(n)
-		selected := n.Focused && !secure && selectionRole(n.Role)
+		selected := !secure && (n.Focused && selectionRole(n.Role) || n.WebDocument && n.Role == "AXWebArea")
 		if (selected && len(n.SelectedText) > o.MaxTextBytes) || len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || ((!secure || secureTextField(n)) && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
 			info.Truncated = true
 			info.Limit = "max_text_bytes"

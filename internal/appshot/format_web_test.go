@@ -1,6 +1,7 @@
 package appshot
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -44,5 +45,54 @@ func TestNativeWebHTTPRow(t *testing.T) {
 	node := Node{ElementNode: computeruse.ElementNode{Role: "AXWebArea", Description: "Controlled appshot style matrix", Value: strings.SplitN(want, "Value: ", 2)[1]}, RoleDescription: "HTML content", URL: "http://example.invalid/appshot-fixture", WebDocument: true}
 	if got := nativeRow(node); got != want {
 		t.Fatalf("native HTTP style row:\ngot %q\nwant %q", got, want)
+	}
+}
+
+func TestNativeWebSelection(t *testing.T) {
+	var f struct{ App, Title, Selected, Value, Want string }
+	data, err := os.ReadFile("testdata/native_web_focus.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	nodes := []Node{
+		{ElementNode: computeruse.ElementNode{Index: 0, ParentIndex: -1, Role: "AXWindow", Title: f.Title}},
+		{ElementNode: computeruse.ElementNode{Index: 1, ParentIndex: 0, Role: "AXScrollArea"}},
+		{ElementNode: computeruse.ElementNode{Index: 2, ParentIndex: 1, Role: "AXWebArea", Description: "Controlled appshot web focus", Value: f.Value}, RoleDescription: "HTML content", URL: "https://example.invalid/appshot-focus", WebDocument: true, SelectedText: f.Selected},
+		{ElementNode: computeruse.ElementNode{Index: 3, ParentIndex: 0, Role: "AXStaticText", Value: f.Title}},
+	}
+	o, _ := (Options{}).Normalize()
+	app := computeruse.AppInfo{Name: f.App}
+	window := computeruse.WindowInfo{Title: f.Title}
+	got, info, err := format(app, window, nil, nodes, o)
+	want := contextHeader(app, window, nil) + body(f.Want) + "\n</appshot>"
+	if err != nil || info.Truncated || got != want {
+		t.Fatalf("native web selection err=%v info=%+v\ngot %q\nwant %q", err, info, got, want)
+	}
+	for _, tt := range []struct {
+		name      string
+		change    func([]Node)
+		options   Options
+		truncated bool
+	}{
+		{name: "ordinary web area", change: func(n []Node) { n[2].WebDocument = false }},
+		{name: "wrong role", change: func(n []Node) { n[2].Role = "AXGroup" }},
+		{name: "secure", change: func(n []Node) { n[2].SecureValue = true; n[2].SelectedText = "selection-leak-marker" }},
+		{name: "omitted", options: Options{MaxNodes: 2}, truncated: true},
+		{name: "selection budget", change: func(n []Node) { n[2].SelectedText = strings.Repeat("q", 1500) }, options: Options{MaxTextBytes: 1024}, truncated: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			copyNodes := append([]Node(nil), nodes...)
+			if tt.change != nil {
+				tt.change(copyNodes)
+			}
+			o, _ := tt.options.Normalize()
+			got, info, err := format(app, window, nil, copyNodes, o)
+			if err != nil || info.Truncated != tt.truncated || strings.Contains(got, "Selected text:") || strings.Contains(got, "selection-leak-marker") {
+				t.Fatalf("selection guard: err=%v info=%+v text=%q", err, info, got)
+			}
+		})
 	}
 }

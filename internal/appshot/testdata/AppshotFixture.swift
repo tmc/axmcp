@@ -14,8 +14,18 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     init(directory: URL) { self.directory = directory }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
-            try? Data(webCommand.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+        let command = webCommand
+        let complete = { [self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+                try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+            }
+        }
+        if command == "web-focus" {
+            webView.evaluateJavaScript("document.getElementById('field').focus(); document.getElementById('field').setSelectionRange(6,14)") { _, error in
+                if error == nil { complete() }
+            }
+        } else {
+            complete()
         }
     }
 
@@ -164,6 +174,20 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     <p><b><i><s><a href="https://example.invalid/matrix-all?a=1&amp;b=2">style-all-link</a></s></i></b></p>
                     </body></html>
                     """, baseURL: URL(string: "http://example.invalid/appshot-fixture"))
+                return
+            case "web-focus":
+                webCommand = command
+                let web = WKWebView(frame: windows[0].contentView!.bounds)
+                web.navigationDelegate = self
+                windows[0].contentView = web
+                windows[0].orderFront(nil)
+                web.loadHTMLString("""
+                    <!doctype html><html><head><title>Controlled appshot web focus</title></head><body>
+                    <h1>focus-heading</h1>
+                    <input id="field" aria-label="Controlled focus field" value="focus-selected-suffix">
+                    <p>focus-last-paragraph</p>
+                    </body></html>
+                    """, baseURL: URL(string:"https://example.invalid/appshot-focus"))
                 return
             case "replace":
                 windows[0].close()

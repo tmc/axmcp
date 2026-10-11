@@ -183,7 +183,10 @@ func TestWebReadBounds(t *testing.T) {
 			if tt.cancel {
 				cancel()
 			}
-			got, ok, err := webElementText(ctx, app.Root())
+			got, selection, ok, err := webElementText(ctx, app.Root())
+			if selection != "" {
+				t.Fatal("unexpected selection")
+			}
 			if !errors.Is(err, tt.want) || calls != tt.reads {
 				t.Fatalf("calls=%d err=%v; want calls=%d err=%v", calls, err, tt.reads, tt.want)
 			}
@@ -235,5 +238,74 @@ func TestNativeWebStyles(t *testing.T) {
 				t.Fatalf("native style document: err=%v\ngot %q\nwant %q", err, got, f.Want)
 			}
 		})
+	}
+}
+
+func TestWebAttachmentSelection(t *testing.T) {
+	lib, err := cfhandle.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, role, subrole, text                    string
+		focused, wrongFocus, wrongSelection, missing bool
+		reads                                        int
+		want                                         string
+		err                                          error
+	}{
+		{name: "selected", role: "AXTextField", focused: true, text: "selected", reads: 2, want: "selected"},
+		{name: "textarea", role: "AXTextArea", focused: true, text: "😀", reads: 2, want: "😀"},
+		{name: "search", role: "AXSearchField", focused: true, text: "query", reads: 2, want: "query"},
+		{name: "secure role", role: "AXSecureTextField", focused: true, text: "never disclose"},
+		{name: "secure subrole", role: "AXTextField", subrole: "AXSecureTextField", focused: true, text: "never disclose"},
+		{name: "unsupported role", role: "AXButton", focused: true, text: "never disclose"},
+		{name: "unfocused", role: "AXTextField", reads: 1},
+		{name: "wrong focus type", role: "AXTextField", wrongFocus: true, reads: 1},
+		{name: "empty", role: "AXTextField", focused: true, reads: 2},
+		{name: "missing", role: "AXTextField", focused: true, missing: true, reads: 2},
+		{name: "wrong selection type", role: "AXTextField", focused: true, wrongSelection: true, reads: 2, err: ErrContextTreeUnavailable},
+		{name: "UTF16 limit", role: "AXTextField", focused: true, text: strings.Repeat("😀", 8192), reads: 2, want: strings.Repeat("😀", 8192)},
+		{name: "excessive", role: "AXTextField", focused: true, text: strings.Repeat("a", 16385), reads: 2, err: ErrCaptureResourceLimit},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := corefoundation.CFStringCreateWithCString(0, tt.text, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+			defer lib.Release(uintptr(raw))
+			calls := 0
+			read := func(key string) (uintptr, error) {
+				calls++
+				var value uintptr
+				switch key {
+				case "AXFocused":
+					value = uintptr(corefoundation.KCFBooleanFalse)
+					if tt.focused {
+						value = uintptr(corefoundation.KCFBooleanTrue)
+					}
+					if tt.wrongFocus {
+						value = uintptr(raw)
+					}
+				case "AXSelectedText":
+					value = uintptr(raw)
+					if tt.wrongSelection {
+						value = uintptr(corefoundation.KCFBooleanTrue)
+					}
+					if tt.missing {
+						value = 0
+					}
+				default:
+					t.Fatalf("unexpected read %s", key)
+				}
+				lib.Retain(value)
+				return value, nil
+			}
+			got, err := webAttachmentSelection(tt.role, tt.subrole, read, lib)
+			if got != tt.want || !errors.Is(err, tt.err) || calls != tt.reads {
+				t.Fatalf("got %q err=%v reads=%d; want %q err=%v reads=%d", got, err, calls, tt.want, tt.err, tt.reads)
+			}
+		})
+	}
+	calls := 0
+	_, err = webAttachmentSelection("AXTextField", "", func(string) (uintptr, error) { calls++; return 0, context.Canceled }, lib)
+	if !errors.Is(err, context.Canceled) || calls != 1 {
+		t.Fatalf("canceled err=%v reads=%d", err, calls)
 	}
 }
