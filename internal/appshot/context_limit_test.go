@@ -74,7 +74,12 @@ func TestContextPublicationLimit(t *testing.T) {
 				}
 			})
 			t.Run("export", func(t *testing.T) {
-				parent, err := filepath.EvalSymlinks(t.TempDir())
+				dir, err := testWorkspace("appshot-context-limit-")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer os.RemoveAll(dir)
+				parent, err := filepath.EvalSymlinks(dir)
 				if err != nil {
 					t.Fatal(err)
 				}

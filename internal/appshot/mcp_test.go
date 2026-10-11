@@ -236,11 +236,7 @@ func TestRejectWindowImageGeometryMismatch(t *testing.T) {
 			if inputs, err := ModelInputs(tool); err == nil || inputs != nil {
 				t.Error("model input accepted divergent window/image geometry")
 			}
-			home, err := os.UserHomeDir()
-			if err != nil {
-				t.Fatal(err)
-			}
-			parent, err := os.MkdirTemp(filepath.Join(home, "tmp"), "appshot-geometry-")
+			parent, err := testWorkspace("appshot-geometry-")
 			if err != nil {
 				t.Fatal(err)
 			}

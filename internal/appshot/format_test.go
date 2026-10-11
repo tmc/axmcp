@@ -118,7 +118,7 @@ func TestPNGTrailingDataPublication(t *testing.T) {
 	if inputs, err := ModelInputs(tool); ErrorCode(err) != "image_unavailable" || inputs != nil {
 		t.Fatalf("client publication: inputs=%v error=%v", inputs, err)
 	}
-	parent, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-png-")
+	parent, err := testWorkspace("appshot-png-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestBuildCopies(t *testing.T) {
 	}
 }
 func TestExport(t *testing.T) {
-	base, e := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-test-")
+	base, e := testWorkspace("appshot-test-")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -200,7 +200,7 @@ func TestExport(t *testing.T) {
 func TestExportPublicationBoundary(t *testing.T) {
 	for _, mode := range []string{"cancel", "reject", "destination appears"} {
 		t.Run(mode, func(t *testing.T) {
-			base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-export-boundary-")
+			base, err := testWorkspace("appshot-export-boundary-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -261,7 +261,7 @@ func TestExportPublicationBoundary(t *testing.T) {
 func TestExportWriteFailureCleanup(t *testing.T) {
 	for _, failed := range []string{"context.txt", "metadata.json", "image.png"} {
 		t.Run(failed, func(t *testing.T) {
-			base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-write-failure-")
+			base, err := testWorkspace("appshot-write-failure-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -296,7 +296,7 @@ func TestExportWriteFailureCleanup(t *testing.T) {
 }
 
 func TestConcurrentExportNoReplace(t *testing.T) {
-	base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-concurrent-export-")
+	base, err := testWorkspace("appshot-concurrent-export-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestForbiddenXMLRunes(t *testing.T) {
 func TestExportParentReplacement(t *testing.T) {
 	for _, reject := range []bool{false, true} {
 		t.Run(fmt.Sprintf("reject=%t", reject), func(t *testing.T) {
-			base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-parent-replacement-")
+			base, err := testWorkspace("appshot-parent-replacement-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -471,7 +471,7 @@ func TestExportParentReplacement(t *testing.T) {
 func TestExportDestinationAppears(t *testing.T) {
 	for _, kind := range []string{"file", "directory", "symlink"} {
 		t.Run(kind, func(t *testing.T) {
-			base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-destination-")
+			base, err := testWorkspace("appshot-destination-")
 			if err != nil {
 				t.Fatal(err)
 			}

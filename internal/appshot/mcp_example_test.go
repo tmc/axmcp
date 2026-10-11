@@ -35,12 +35,7 @@ func ExampleWriteContext() {
 }
 
 func ExampleExport() {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	dir, err := os.MkdirTemp(filepath.Join(home, "tmp"), "appshot-example-")
+	dir, err := exampleWorkspace("appshot-example-")
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -75,12 +70,7 @@ func ExampleResult_ScreenRecordingRequired() {
 }
 
 func ExampleExportChecked() {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	dir, err := os.MkdirTemp(filepath.Join(home, "tmp"), "appshot-check-example-")
+	dir, err := exampleWorkspace("appshot-check-example-")
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -131,4 +121,17 @@ func ExampleArgumentFields() {
 	fields, err := appshot.ArgumentFields([]byte(`{"image":"omit"}`))
 	fmt.Println(string(fields["image"]), err)
 	// Output: "omit" <nil>
+}
+
+// exampleWorkspace creates a private directory; the example removes it after use.
+func exampleWorkspace(pattern string) (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	base := filepath.Join(home, "tmp", "axmcp", time.Now().Format("20060102")+"-tests")
+	if err := os.MkdirAll(base, 0700); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(base, pattern)
 }

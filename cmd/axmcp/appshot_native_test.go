@@ -79,21 +79,13 @@ func TestAppshotNativeAXDenial(t *testing.T) {
 				name = "CLI export/"
 			}
 			t.Run(name+policy, func(t *testing.T) {
-				home, err := os.UserHomeDir()
-				if err != nil {
-					t.Fatal(err)
-				}
-				parent, err := os.MkdirTemp(filepath.Join(home, "tmp"), "appshot-native-denial-")
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer os.RemoveAll(parent)
+				parent := appshotTestDir(t, "appshot-native-denial-")
 				args := []string{"--app", selector, "--window-id", "1", "--image", policy}
 				if export {
 					args = append(args, "--output", filepath.Join(parent, "capture"))
 				}
 				var stdout, stderr bytes.Buffer
-				err = runAppshotCLI(t.Context(), args, &stdout, &stderr)
+				err := runAppshotCLI(t.Context(), args, &stdout, &stderr)
 				if appshot.ErrorCode(err) != "permission_denied" || stdout.Len() != 0 {
 					t.Fatalf("CLI denial code=%q stdout bytes=%d", appshot.ErrorCode(err), stdout.Len())
 				}

@@ -42,11 +42,7 @@ func TestAppshotPublicationScreenPermission(t *testing.T) {
 func TestAppshotCLIPublicationGates(t *testing.T) {
 	for _, denied := range []int{1, 2} {
 		t.Run(string(rune('0'+denied)), func(t *testing.T) {
-			base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-publication-")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer os.RemoveAll(base)
+			base := appshotTestDir(t, "appshot-publication-")
 			dest := filepath.Join(base, "capture")
 			calls := 0
 			cmd := appshotCommand(func(context.Context, axAppshotInput) (appshot.Result, error) { return appshotFixture(t), nil }, func(context.Context, appshot.Result) error {
@@ -59,7 +55,7 @@ func TestAppshotCLIPublicationGates(t *testing.T) {
 			var stdout bytes.Buffer
 			cmd.SetOut(&stdout)
 			cmd.SetArgs([]string{"--app", "Fixture", "--output", dest})
-			err = cmd.ExecuteContext(t.Context())
+			err := cmd.ExecuteContext(t.Context())
 			if appshot.ErrorCode(err) != "permission_denied" || stdout.Len() != 0 || calls != denied {
 				t.Fatalf("err=%v stdout=%d checks=%d", err, stdout.Len(), calls)
 			}
@@ -125,11 +121,7 @@ func TestAppshotCLICancellationBoundaries(t *testing.T) {
 		{"stdout after export", true, 2, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-cli-cancel-")
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer os.RemoveAll(base)
+			base := appshotTestDir(t, "appshot-cli-cancel-")
 			dest := filepath.Join(base, "capture")
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -162,7 +154,7 @@ func TestAppshotCLICancellationBoundaries(t *testing.T) {
 			var stdout bytes.Buffer
 			cmd.SetOut(&stdout)
 			cmd.SetArgs(args)
-			err = cmd.ExecuteContext(ctx)
+			err := cmd.ExecuteContext(ctx)
 			want := "cancelled"
 			if tc.deadline {
 				want = "deadline_exceeded"
@@ -194,14 +186,11 @@ func TestAppshotCLIAuthorizationMatrix(t *testing.T) {
 		for _, permission := range []string{"ax", "screen"} {
 			for _, boundary := range []string{"stdout", "rename", "stdout after export"} {
 				t.Run(policy+"/"+permission+"/"+boundary, func(t *testing.T) {
-					base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-cli-auth-")
-					if err != nil {
-						t.Fatal(err)
-					}
-					defer os.RemoveAll(base)
+					base := appshotTestDir(t, "appshot-cli-auth-")
 					shot := appshotFixture(t)
 					if policy == "omit" {
 						now := time.Now()
+						var err error
 						shot, err = appshot.Build(shot.App, shot.Window, shot.ProcessStart, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, nil, nil, appshot.Options{Image: "omit"}, now, now)
 						if err != nil {
 							t.Fatal(err)
@@ -229,7 +218,7 @@ func TestAppshotCLIAuthorizationMatrix(t *testing.T) {
 					var stdout bytes.Buffer
 					cmd.SetArgs(args)
 					cmd.SetOut(&stdout)
-					err = cmd.ExecuteContext(t.Context())
+					err := cmd.ExecuteContext(t.Context())
 					success := policy == "omit" && permission == "screen"
 					if success {
 						if err != nil || stdout.Len() == 0 || screenQueries != 0 {

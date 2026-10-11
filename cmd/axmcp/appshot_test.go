@@ -100,11 +100,7 @@ func TestAXAppshotMCPClient(t *testing.T) {
 
 func TestAppshotCLI(t *testing.T) {
 	fixture := appshotFixture(t)
-	base, err := os.MkdirTemp(filepath.Join(os.Getenv("HOME"), "tmp"), "appshot-cli-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(base)
+	base := appshotTestDir(t, "appshot-cli-")
 	for _, tc := range []struct {
 		name    string
 		args    []string
