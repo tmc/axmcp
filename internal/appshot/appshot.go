@@ -50,14 +50,15 @@ type ProcessStart struct {
 // Node is a plain accessibility value. Secure fields may contain validated masks.
 type Node struct {
 	computeruse.ElementNode
-	Subrole         string `json:"subrole,omitempty"`
-	SecureValue     bool   `json:"secure_value,omitempty"`
-	FloatValue      bool   `json:"float_value,omitempty"`
-	Focused         bool   `json:"focused,omitempty"`
-	SelectedText    string `json:"selected_text,omitempty"`
-	WebFocus        *Node  `json:"web_focus,omitempty"`
-	WebDocument     bool   `json:"web_document,omitempty"`
-	RoleDescription string `json:"role_description,omitempty"`
+	Subrole         string                `json:"subrole,omitempty"`
+	SecureValue     bool                  `json:"secure_value,omitempty"`
+	FloatValue      bool                  `json:"float_value,omitempty"`
+	ValueType       computeruse.ValueType `json:"value_type,omitzero"`
+	Focused         bool                  `json:"focused,omitempty"`
+	SelectedText    string                `json:"selected_text,omitempty"`
+	WebFocus        *Node                 `json:"web_focus,omitempty"`
+	WebDocument     bool                  `json:"web_document,omitempty"`
+	RoleDescription string                `json:"role_description,omitempty"`
 	// RoleDescriptionPresent distinguishes a present empty button/checkbox label
 	// from an unavailable description. Nonempty descriptions take precedence.
 	RoleDescriptionPresent bool   `json:"role_description_present,omitempty"`
@@ -149,6 +150,16 @@ func build(app computeruse.AppInfo, window computeruse.WindowInfo, birth Process
 	if len(nodes) == 0 {
 		return Result{}, NewError("tree_unavailable", errors.New("empty accessibility tree"))
 	}
+	for _, n := range nodes {
+		if err := validateValueType(n.ValueType, o.MaxTextBytes); err != nil {
+			return Result{}, err
+		}
+		if n.WebFocus != nil {
+			if err := validateValueType(n.WebFocus.ValueType, o.MaxTextBytes); err != nil {
+				return Result{}, err
+			}
+		}
+	}
 	if finished.Before(started) {
 		return Result{}, NewError("invalid_argument", errors.New("capture ends before it starts"))
 	}
@@ -187,4 +198,14 @@ func build(app computeruse.AppInfo, window computeruse.WindowInfo, birth Process
 		return Result{}, err
 	}
 	return r, nil
+}
+
+func validateValueType(v computeruse.ValueType, limit int) error {
+	if len(v.Name) > limit {
+		return NewError("resource_limit", errors.New("value type name exceeds text budget"))
+	}
+	if !v.Known && (v.Present || v.Name != "") || !v.Present && v.Name != "" {
+		return NewError("invalid_argument", errors.New("inconsistent value type"))
+	}
+	return nil
 }

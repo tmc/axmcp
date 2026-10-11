@@ -1,32 +1,84 @@
 package appstate
 
 import (
+	"context"
 	"math"
 	"strconv"
 	"unsafe"
 
 	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/x/axuiautomation"
+	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
 
-// contextElementValue reads a scalar AXValue after secure classification.
-func contextElementValue(el *axuiautomation.Element) (string, bool) {
-	if el == nil || contextCFTypeID == nil {
-		return "", false
+type contextScalar struct {
+	text      string
+	floating  bool
+	valueType computeruse.ValueType
+}
+
+const (
+	contextAXNoValue              axuiautomation.AXError = -25212
+	contextAXAttributeUnsupported axuiautomation.AXError = -25205
+)
+
+var contextValueCopy = axuiautomation.AXUIElementCopyAttributeValue
+
+// captureContextValue reads AXValue once under the caller's grouped AX budget.
+// It distinguishes observed absence from unavailable metadata and preserves
+// the legacy text conversion, including the text area's typed-string policy.
+func captureContextValue(ctx context.Context, ref uintptr, role, subrole string, lib *cfhandle.Library) (scalar contextScalar, err error) {
+	defer func() {
+		if e := ctx.Err(); e != nil {
+			scalar, err = contextScalar{}, e
+		}
+	}()
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
 	}
-	lib, err := cfhandle.Open()
-	if err != nil {
-		return "", false
+	key := corefoundation.CFStringCreateWithCString(0, "AXValue", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+	if key == 0 {
+		return contextScalar{}, nil
 	}
-	attr := corefoundation.CFStringCreateWithCString(0, "AXValue", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
-	defer lib.Release(uintptr(attr))
+	defer lib.Release(uintptr(key))
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
+	}
 	var value uintptr
-	if axuiautomation.AXUIElementCopyAttributeValue(el.Ref(), uintptr(attr), &value) != 0 || value == 0 {
-		return "", false
-	}
+	status := contextValueCopy(ref, uintptr(key), &value)
 	defer lib.Release(value)
-	return contextScalarValue(value)
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
+	}
+	if status == contextAXNoValue || status == contextAXAttributeUnsupported || status == 0 && value == 0 {
+		return contextScalar{valueType: computeruse.ValueType{Known: true}}, nil
+	}
+	if status != 0 {
+		return contextScalar{}, nil
+	}
+	f, loadErr := loadContextValueTypeFunctions()
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
+	}
+	if loadErr == nil {
+		scalar.valueType, err = f.classify(ctx, value, role, subrole)
+		if err != nil {
+			return contextScalar{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
+	}
+	if role == "AXTextArea" {
+		scalar.text = contextStringValue(value)
+	} else {
+		scalar.text, scalar.floating = contextScalarValue(value)
+	}
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
+	}
+	return scalar, nil
 }
 
 // contextScalarValue reports float type only for successfully converted values.

@@ -297,5 +297,5 @@ func captureError(err error) error {
 }
 
 func contextNode(n appstate.ContextNode) Node {
-	return Node{ElementNode: n.ElementNode, Subrole: n.Subrole, SecureValue: n.SecureValue, FloatValue: n.FloatValue, Focused: n.Focused, SelectedText: n.SelectedText, RoleDescription: n.RoleDescription, RoleDescriptionPresent: n.RoleDescriptionPresent, WebDocument: n.WebDocument, URL: n.URL, Help: n.Help, Placeholder: n.Placeholder, ValueDescription: n.ValueDescription}
+	return Node{ElementNode: n.ElementNode, Subrole: n.Subrole, SecureValue: n.SecureValue, FloatValue: n.FloatValue, ValueType: n.ValueType, Focused: n.Focused, SelectedText: n.SelectedText, RoleDescription: n.RoleDescription, RoleDescriptionPresent: n.RoleDescriptionPresent, WebDocument: n.WebDocument, URL: n.URL, Help: n.Help, Placeholder: n.Placeholder, ValueDescription: n.ValueDescription}
 }

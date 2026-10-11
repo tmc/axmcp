@@ -17,6 +17,7 @@ type ContextNode struct {
 	Subrole                string
 	SecureValue            bool
 	FloatValue             bool
+	ValueType              computeruse.ValueType
 	Focused                bool
 	SelectedText           string
 	WebFocus               *ContextNode
@@ -202,18 +203,18 @@ func CaptureContextWindow(ctx context.Context, info computeruse.AppInfo, windowI
 		if err := identities.admit(ctx, el.Ref(), hash); err != nil {
 			return err
 		}
-		var floatValue bool
+		var scalar contextScalar
+		var valueErr error
 		value, secure := contextValue(role, subrole, func() string {
 			if role == "AXWebArea" {
 				return ""
 			}
-			if role == "AXTextArea" {
-				return contextElementString(el, "AXValue")
-			}
-			value, floating := contextElementValue(el)
-			floatValue = floating
-			return value
+			scalar, valueErr = captureContextValue(ctx, el.Ref(), role, subrole, lib)
+			return scalar.text
 		})
+		if valueErr != nil {
+			return valueErr
+		}
 		secureField := secure && contextSecureTextField(role, subrole)
 		if secureField {
 			value = contextElementSecureMask(el)
@@ -253,7 +254,7 @@ func CaptureContextWindow(ctx context.Context, info computeruse.AppInfo, windowI
 		if err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: roleDescription, RoleDescriptionPresent: roleDescriptionPresent}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: scalar.floating, ValueType: scalar.valueType, Focused: focusedNode, SelectedText: selectedText, RoleDescription: roleDescription, RoleDescriptionPresent: roleDescriptionPresent}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}

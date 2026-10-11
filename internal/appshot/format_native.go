@@ -42,16 +42,24 @@ func nativeRow(n Node) string {
 	secureField := secureTextField(n)
 	row := role
 	if n.Settable && (!secure || secureField) {
-		if !secure && n.FloatValue && n.Value != "" {
-			if row != "" || !emptyRole {
-				row += " "
+		modifier := ""
+		if n.ValueType.Known {
+			if n.ValueType.Present {
+				modifier = "(settable)"
+				if n.ValueType.Name != "string" {
+					modifier = "(settable, " + n.ValueType.Name + ")"
+				}
 			}
-			row += "(settable, float)"
+		} else if !secure && n.FloatValue && n.Value != "" {
+			modifier = "(settable, float)"
 		} else {
+			modifier = "(settable)"
+		}
+		if modifier != "" {
 			if row != "" || !emptyRole {
 				row += " "
 			}
-			row += "(settable)"
+			row += modifier
 		}
 	}
 	var payload []string

@@ -16,10 +16,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ebitengine/purego"
+	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"github.com/tmc/axmcp/internal/ui"
 )
 
@@ -240,6 +243,141 @@ func TestNativeFixture(t *testing.T) {
 			time.Sleep(25 * time.Millisecond)
 		}
 	}
+
+	t.Run("value type controls", func(t *testing.T) {
+		defer send(t, "remove-value-type-controls")
+		send(t, "add-value-type-controls")
+		lib, err := cfhandle.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		framework, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_NOW|purego.RTLD_LOCAL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer purego.Dlclose(framework)
+		symbol, err := purego.Dlsym(framework, "CFGetTypeID")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var typeID func(uintptr) uintptr
+		purego.RegisterFunc(&typeID, symbol)
+		key := corefoundation.CFStringCreateWithCString(0, "AXValue", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+		if key == 0 {
+			t.Fatal("AXValue key unavailable")
+		}
+		defer lib.Release(uintptr(key))
+		var target *axuiautomation.Element
+		for _, w := range windows {
+			el := fixtureElementByTitle(w, "appshot-value-slider", 0)
+			if el != nil {
+				el.Release()
+				target = w
+				break
+			}
+		}
+		if target == nil {
+			t.Fatal("owned value controls not found")
+		}
+		raw, err := appstate.CaptureContextWindow(t.Context(), resolved, target.WindowID(), target, 10000, "omit")
+		if err != nil {
+			t.Fatal(err)
+		}
+		shot, err := CaptureWindow(t.Context(), resolved, target, start, Options{Image: "omit"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		types := make(map[string]any)
+		for _, marker := range []string{"appshot-value-static", "appshot-value-checkbox", "appshot-value-empty-string", "appshot-value-slider"} {
+			el := fixtureElementByTitle(target, marker, 0)
+			if el == nil {
+				t.Fatalf("provider control missing: %s", marker)
+			}
+			var value uintptr
+			status := axuiautomation.AXUIElementCopyAttributeValue(el.Ref(), uintptr(key), &value)
+			role, subrole := el.Role(), el.Subrole()
+			el.Release()
+			if status != 0 || value == 0 {
+				lib.Release(value)
+				t.Fatalf("provider AXValue %s status=%d value=%x", marker, status, value)
+			}
+			id := typeID(value)
+			name := "unknown"
+			switch id {
+			case uintptr(corefoundation.CFStringGetTypeID()):
+				name = "string"
+			case uintptr(corefoundation.CFBooleanGetTypeID()):
+				name = "boolean"
+			case uintptr(corefoundation.CFNumberGetTypeID()):
+				name = "integer"
+				if corefoundation.CFNumberIsFloatType(corefoundation.CFNumberRef(value)) {
+					name = "float"
+				}
+			case uintptr(corefoundation.CFDateGetTypeID()):
+				name = "date"
+			}
+			lib.Release(value)
+			wantType := name
+			if role == "AXCheckBox" && (subrole == "AXSwitch" || subrole == "AXToggle") {
+				wantType = "boolean"
+			}
+			found := false
+			for _, n := range raw.Nodes {
+				if n.Title != marker {
+					continue
+				}
+				found = true
+				if !n.ValueType.Known || !n.ValueType.Present || n.ValueType.Name != wantType || n.Role != role || n.Subrole != subrole {
+					t.Fatalf("value evidence marker=%s CFcategory=%s role=%s subrole=%s node=%+v", marker, name, role, subrole, n)
+				}
+				if marker == "appshot-value-empty-string" && (name != "string" || n.Value != "" || !n.Settable) {
+					t.Fatalf("empty string provider=%+v", n)
+				}
+				if n.Description != "" || n.Help != "" || n.ValueDescription != "" || n.Placeholder != "" || n.URL != "" {
+					t.Fatalf("unexpected control payload=%+v", n)
+				}
+				want := n.RoleDescription
+				if n.Settable {
+					if wantType == "string" {
+						want += " (settable)"
+					} else {
+						want += " (settable, " + wantType + ")"
+					}
+				}
+				want += " " + marker
+				if n.Value != "" {
+					want += ", Value: " + n.Value
+				}
+				rows := 0
+				for _, line := range strings.Split(shot.Context, "\n") {
+					if strings.Contains(line, marker) {
+						rows++
+						if strings.TrimLeft(line, "\t") != body(want) {
+							t.Fatalf("value row=%q want=%q", line, want)
+						}
+					}
+				}
+				if rows != 1 {
+					t.Fatalf("%s row count=%d", marker, rows)
+				}
+				types[marker] = map[string]any{"cf_type_id": id, "cf_category": name, "role": role, "subrole": subrole, "captured": n.ValueType, "settable": n.Settable, "value": n.Value}
+				t.Logf("marker=%s CFtype=%d category=%s role=%s subrole=%q captured=%+v settable=%t", marker, id, name, role, subrole, n.ValueType, n.Settable)
+			}
+			if !found {
+				t.Fatalf("captured control missing: %s", marker)
+			}
+		}
+		for name, value := range map[string]any{"value-type-raw.json": raw, "value-type-result.json": shot, "value-type-provider.json": types} {
+			data, err := json.MarshalIndent(value, "", "  ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Logf("value-type evidence=%s", dir)
+	})
 
 	t.Run("title acquisition", func(t *testing.T) {
 		defer send(t, "title-restore")
@@ -1073,4 +1211,29 @@ func assertFixturePixels(t *testing.T, result Result, dir string) {
 		t.Fatalf("selected-window pixel marker missing: marker pixels=%d magenta=%v diagnostic=%s", marked, wantMagenta, filepath.Join(dir, "failed-marker.png"))
 	}
 
+}
+
+// fixtureElementByTitle retains only the matched owned element. Each child
+// list is released during traversal; AXValue is read separately only on markers.
+func fixtureElementByTitle(root *axuiautomation.Element, title string, depth int) (found *axuiautomation.Element) {
+	if root == nil || depth > 32 {
+		return nil
+	}
+	if root.Title() == title {
+		return root
+	}
+	children := root.Children()
+	defer func() {
+		for _, child := range children {
+			if child != nil && child != found {
+				child.Release()
+			}
+		}
+	}()
+	for _, child := range children {
+		if match := fixtureElementByTitle(child, title, depth+1); match != nil {
+			return match
+		}
+	}
+	return nil
 }

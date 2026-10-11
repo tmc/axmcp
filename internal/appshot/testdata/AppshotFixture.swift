@@ -7,6 +7,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var windows: [NSWindow] = []
     var counter = 0
     var drifting = false
+    var valueTypeControls: [NSView] = []
     var rolePresenceControls: [NSView] = []
     var smallFrame: NSRect?
     var webCommand = "web"
@@ -92,6 +93,25 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             guard let command = try? String(contentsOf: commandURL, encoding: .utf8) else { return }
             try? FileManager.default.removeItem(at: commandURL)
             switch command.trimmingCharacters(in: .whitespacesAndNewlines) {
+            case "add-value-type-controls":
+                let label = NSTextField(labelWithString: "appshot-value-static-string")
+                label.frame = NSRect(x: 20, y: 10, width: 210, height: 24)
+                label.setAccessibilityTitle("appshot-value-static")
+                let checkbox = NSButton(checkboxWithTitle: "appshot-value-checkbox", target: nil, action: nil)
+                checkbox.frame = NSRect(x: 235, y: 10, width: 240, height: 24)
+                let field = NSTextField(frame: NSRect(x: 20, y: 40, width: 210, height: 24))
+                field.stringValue = ""
+                field.setAccessibilityTitle("appshot-value-empty-string")
+                let slider = NSSlider(value: 0.375, minValue: 0, maxValue: 1, target: nil, action: nil)
+                slider.frame = NSRect(x: 235, y: 40, width: 240, height: 24)
+                slider.setAccessibilityTitle("appshot-value-slider")
+                for control in [label, checkbox, field, slider] {
+                    windows[0].contentView!.addSubview(control)
+                    valueTypeControls.append(control)
+                }
+            case "remove-value-type-controls":
+                for control in valueTypeControls { control.removeFromSuperview() }
+                valueTypeControls.removeAll()
             case "title-distinct", "title-empty", "title-restore":
                 let window = windows[0]
                 window.title = command == "title-distinct" ? "appshot-cg-title-marker" : command == "title-empty" ? "" : "Appshot Same Title"
