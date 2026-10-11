@@ -11,51 +11,52 @@ import (
 )
 
 // contextElementValue reads a scalar AXValue after secure classification.
-func contextElementValue(el *axuiautomation.Element) string {
+func contextElementValue(el *axuiautomation.Element) (string, bool) {
 	if el == nil || contextCFTypeID == nil {
-		return ""
+		return "", false
 	}
 	lib, err := cfhandle.Open()
 	if err != nil {
-		return ""
+		return "", false
 	}
 	attr := corefoundation.CFStringCreateWithCString(0, "AXValue", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	defer lib.Release(uintptr(attr))
 	var value uintptr
 	if axuiautomation.AXUIElementCopyAttributeValue(el.Ref(), uintptr(attr), &value) != 0 || value == 0 {
-		return ""
+		return "", false
 	}
 	defer lib.Release(value)
 	return contextScalarValue(value)
 }
 
-func contextScalarValue(value uintptr) string {
+// contextScalarValue reports float type only for successfully converted values.
+func contextScalarValue(value uintptr) (string, bool) {
 	if value == 0 || contextCFTypeID == nil {
-		return ""
+		return "", false
 	}
 	switch contextCFTypeID(value) {
 	case uintptr(corefoundation.CFStringGetTypeID()):
-		return contextStringValue(value)
+		return contextStringValue(value), false
 	case uintptr(corefoundation.CFBooleanGetTypeID()):
-		return strconv.FormatBool(corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(value)))
+		return strconv.FormatBool(corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(value))), false
 	case uintptr(corefoundation.CFNumberGetTypeID()):
 		n := corefoundation.CFNumberRef(value)
 		if !corefoundation.CFNumberIsFloatType(n) {
 			var v int64
 			if corefoundation.CFNumberGetValue(n, corefoundation.KCFNumberSInt64Type, unsafe.Pointer(&v)) {
-				return strconv.FormatInt(v, 10)
+				return strconv.FormatInt(v, 10), false
 			}
-			return ""
+			return "", false
 		}
 		var v float64
 		if !corefoundation.CFNumberGetValue(n, corefoundation.KCFNumberFloat64Type, unsafe.Pointer(&v)) || math.IsNaN(v) || math.IsInf(v, 0) {
-			return ""
+			return "", false
 		}
 		bits := 64
 		if corefoundation.CFNumberGetByteSize(n) == 4 {
 			bits = 32
 		}
-		return strconv.FormatFloat(v, 'g', -1, bits)
+		return strconv.FormatFloat(v, 'g', -1, bits), true
 	}
-	return ""
+	return "", false
 }

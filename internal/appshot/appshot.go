@@ -49,6 +49,7 @@ type ProcessStart struct {
 type Node struct {
 	computeruse.ElementNode
 	SecureValue      bool   `json:"secure_value,omitempty"`
+	FloatValue       bool   `json:"float_value,omitempty"`
 	RoleDescription  string `json:"role_description,omitempty"`
 	URL              string `json:"url,omitempty"`
 	Help             string `json:"help,omitempty"`

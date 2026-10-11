@@ -30,8 +30,8 @@ func TestContextScalarNumbers(t *testing.T) {
 				t.Fatal("create integer CFNumber")
 			}
 			defer lib.Release(uintptr(n))
-			if got := contextScalarValue(uintptr(n)); got != tt.want {
-				t.Fatalf("value=%q want=%q", got, tt.want)
+			if got, floating := contextScalarValue(uintptr(n)); got != tt.want || floating {
+				t.Fatalf("value=%q float=%t want=%q", got, floating, tt.want)
 			}
 		})
 	}
@@ -52,15 +52,15 @@ func TestContextScalarNumbers(t *testing.T) {
 				t.Fatal("create floating CFNumber")
 			}
 			defer lib.Release(uintptr(n))
-			if got := contextScalarValue(uintptr(n)); got != tt.want {
-				t.Fatalf("value=%q want=%q", got, tt.want)
+			if got, floating := contextScalarValue(uintptr(n)); got != tt.want || floating != (tt.want != "") {
+				t.Fatalf("value=%q float=%t want=%q", got, floating, tt.want)
 			}
 		})
 	}
 	v := float32(0.1)
 	n := corefoundation.CFNumberCreate(0, corefoundation.KCFNumberFloat32Type, unsafe.Pointer(&v))
 	defer lib.Release(uintptr(n))
-	if got := contextScalarValue(uintptr(n)); got != "0.1" {
+	if got, floating := contextScalarValue(uintptr(n)); got != "0.1" || !floating {
 		t.Fatalf("float32 value=%q", got)
 	}
 }
@@ -72,6 +72,8 @@ func TestContextScalarTypes(t *testing.T) {
 	}
 	s := corefoundation.CFStringCreateWithCString(0, "scalar café", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	defer lib.Release(uintptr(s))
+	zero := corefoundation.CFStringCreateWithCString(0, "0", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+	defer lib.Release(uintptr(zero))
 	url := corefoundation.CFStringCreateWithCString(0, "https://example.invalid", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	defer lib.Release(uintptr(url))
 	u := corefoundation.CFURLCreateWithString(0, url, 0)
@@ -85,14 +87,15 @@ func TestContextScalarTypes(t *testing.T) {
 		want  string
 	}{
 		{"string", uintptr(s), "scalar café"},
+		{"string zero", uintptr(zero), "0"},
 		{"true", uintptr(corefoundation.KCFBooleanTrue), "true"},
 		{"false", uintptr(corefoundation.KCFBooleanFalse), "false"},
 		{"url", uintptr(u), ""},
 		{"null", 0, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := contextScalarValue(tt.value); got != tt.want {
-				t.Fatalf("value=%q want=%q", got, tt.want)
+			if got, floating := contextScalarValue(tt.value); got != tt.want || floating {
+				t.Fatalf("value=%q float=%t want=%q", got, floating, tt.want)
 			}
 		})
 	}

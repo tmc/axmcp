@@ -15,6 +15,7 @@ import (
 type ContextNode struct {
 	computeruse.ElementNode
 	SecureValue      bool
+	FloatValue       bool
 	RoleDescription  string
 	URL              string
 	Help             string
@@ -163,7 +164,12 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if role == "" {
 			return ErrContextTreeUnavailable
 		}
-		value, secure := contextValue(role, subrole, func() string { return contextElementValue(el) })
+		var floatValue bool
+		value, secure := contextValue(role, subrole, func() string {
+			value, floating := contextElementValue(el)
+			floatValue = floating
+			return value
+		})
 		if !secure && (role == "AXTextArea" || role == "AXWebArea") {
 			value = visibleElementText(ctx, el)
 		}
@@ -172,7 +178,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if err := boundAXCalls(ctx, el, 12); err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, RoleDescription: el.RoleDescription()}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, FloatValue: floatValue, RoleDescription: el.RoleDescription()}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}

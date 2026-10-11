@@ -100,6 +100,9 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			line += " value=[secure value omitted]"
 		} else if n.Value != "" {
 			line += " value=" + strconv.Quote(normalized(n.Value))
+			if n.FloatValue {
+				line += ` value_type="float"`
+			}
 		}
 		line += fmt.Sprintf(" enabled=%t settable=%t", n.Enabled, n.Settable)
 		line = body(line) + "\n"

@@ -145,7 +145,7 @@ func TestNativeFixture(t *testing.T) {
 			for _, line := range strings.Split(result.Context, "\n") {
 				if strings.Contains(line, "] "+role+" ") {
 					found = true
-					if !strings.Contains(line, `value="0"`) {
+					if !strings.Contains(line, `value="0"`) || !strings.Contains(line, `value_type="float"`) {
 						t.Fatalf("native %s numeric value missing: %s", role, line)
 					}
 				}

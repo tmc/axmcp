@@ -616,3 +616,31 @@ func TestFormatDescriptiveAttributes(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatFloatValue(t *testing.T) {
+	for _, tt := range []struct {
+		name                   string
+		value                  string
+		floating, secure, want bool
+	}{
+		{"float zero", "0", true, false, true},
+		{"string zero", "0", false, false, false},
+		{"omitted", "", true, false, false},
+		{"secure", "0", true, true, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			o, err := (Options{}).Normalize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			n := Node{ElementNode: computeruse.ElementNode{Role: "AXSlider", ParentIndex: -1, Value: tt.value}, FloatValue: tt.floating, SecureValue: tt.secure}
+			text, _, err := format(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, []Node{n}, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(text, `value_type="float"`); got != tt.want {
+				t.Fatalf("float annotation=%t want=%t context=%q", got, tt.want, text)
+			}
+		})
+	}
+}
