@@ -13,49 +13,53 @@ import (
 
 var contextDateCopy = axuiautomation.AXUIElementCopyAttributeValue
 
-func captureContextDate(ctx context.Context, ref, value uintptr, lib *cfhandle.Library) (text string, err error) {
+func captureContextDate(ctx context.Context, ref, value uintptr, lib *cfhandle.Library) (string, error) {
+	p, err := captureContextDateObservation(ctx, ref, value, lib)
+	return p.text, err
+}
+func captureContextDateObservation(ctx context.Context, ref, value uintptr, lib *cfhandle.Library) (payload contextOptionalPayload, err error) {
 	defer func() {
 		if e := ctx.Err(); e != nil {
-			text, err = "", e
+			payload, err = contextOptionalPayload{}, e
 		}
 	}()
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
 	f, e := loadContextDateFunctions()
 	if e != nil {
-		return "", nil
+		return contextOptionalPayload{status: scalarUnavailable}, nil
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
 	policy := 2
 	key := corefoundation.CFStringCreateWithCString(0, "AXDateTimeComponents", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 	if key != 0 {
 		defer lib.Release(uintptr(key))
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return contextOptionalPayload{status: scalarUnavailable}, err
 		}
 		var components uintptr
 		status := contextDateCopy(ref, uintptr(key), &components)
 		defer lib.Release(components)
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return contextOptionalPayload{status: scalarUnavailable}, err
 		}
 		if status == 0 && components != 0 {
 			integer, present, e := f.components(ctx, components)
 			if e != nil {
-				return "", e
+				return contextOptionalPayload{status: scalarUnavailable}, e
 			}
 			if present {
 				if integer < 0 {
-					return "", ErrContextTreeUnavailable
+					return contextOptionalPayload{status: scalarUnavailable}, ErrContextTreeUnavailable
 				}
 				policy = contextDatePolicy(integer)
 			}
 		}
 	}
-	return f.format(ctx, value, policy)
+	return f.formatObservation(ctx, value, policy)
 }
 
 func contextDatePolicy(components int64) int {
@@ -137,40 +141,44 @@ func (f *contextDateFunctions) components(ctx context.Context, value uintptr) (i
 	return integer, true, nil
 }
 
-func (f *contextDateFunctions) format(ctx context.Context, date uintptr, policy int) (text string, err error) {
+func (f *contextDateFunctions) format(ctx context.Context, date uintptr, policy int) (string, error) {
+	p, err := f.formatObservation(ctx, date, policy)
+	return p.text, err
+}
+func (f *contextDateFunctions) formatObservation(ctx context.Context, date uintptr, policy int) (payload contextOptionalPayload, err error) {
 	defer func() {
 		if e := ctx.Err(); e != nil {
-			text, err = "", e
+			payload, err = contextOptionalPayload{}, e
 		}
 	}()
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	pool := f.poolPush()
 	defer f.poolPop(pool)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
 	allocated := f.object(f.formatterClass, f.alloc)
 	if allocated == 0 {
-		return "", nil
+		return contextOptionalPayload{status: scalarUnavailable}, nil
 	}
 	// init consumes the allocated receiver, including replacement and nil results.
 	if err := ctx.Err(); err != nil {
 		f.void(allocated, f.releaseSelector)
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
 	formatter := f.object(allocated, f.init)
 	if formatter != 0 {
 		defer f.void(formatter, f.releaseSelector)
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
 	if formatter == 0 {
-		return "", nil
+		return contextOptionalPayload{status: scalarUnavailable}, nil
 	}
 	if policy == 3 {
 		bytes := []byte("MMMM yyyy")
@@ -180,14 +188,14 @@ func (f *contextDateFunctions) format(ctx context.Context, date uintptr, policy 
 			defer f.release(pattern)
 		}
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return contextOptionalPayload{status: scalarUnavailable}, err
 		}
 		if pattern == 0 {
-			return "", nil
+			return contextOptionalPayload{status: scalarUnavailable}, nil
 		}
 		f.voidArg(formatter, f.setFormat, pattern)
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return contextOptionalPayload{status: scalarUnavailable}, err
 		}
 	} else {
 		dateStyle, timeStyle := 1, 1
@@ -199,62 +207,66 @@ func (f *contextDateFunctions) format(ctx context.Context, date uintptr, policy 
 		}
 		f.integerArg(formatter, f.setDate, dateStyle)
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return contextOptionalPayload{status: scalarUnavailable}, err
 		}
 		f.integerArg(formatter, f.setTime, timeStyle)
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return contextOptionalPayload{status: scalarUnavailable}, err
 		}
 	}
 	result := f.objectArg(formatter, f.fromDate, date)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
-	return f.string(ctx, result)
+	return f.stringObservation(ctx, result)
 }
 
-func (f *contextDateFunctions) string(ctx context.Context, value uintptr) (text string, err error) {
+func (f *contextDateFunctions) string(ctx context.Context, value uintptr) (string, error) {
+	p, err := f.stringObservation(ctx, value)
+	return p.text, err
+}
+func (f *contextDateFunctions) stringObservation(ctx context.Context, value uintptr) (payload contextOptionalPayload, err error) {
 	defer func() {
 		if e := ctx.Err(); e != nil {
-			text, err = "", e
+			payload, err = contextOptionalPayload{}, e
 		}
 	}()
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarInvalid}, err
 	}
 	if value == 0 {
-		return "", nil
+		return contextOptionalPayload{status: scalarUnavailable}, nil
 	}
 	kind := f.typeID(value)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarInvalid}, err
 	}
 	stringType := f.getStringType()
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarInvalid}, err
 	}
 	if kind != stringType {
-		return "", nil
+		return contextOptionalPayload{status: scalarInvalid}, nil
 	}
 	length := f.stringLength(value)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarInvalid}, err
 	}
 	if length < 0 || length > 16384 {
-		return "", nil
+		return contextOptionalPayload{status: scalarInvalid}, nil
 	}
 	if length == 0 {
-		return "", nil
+		return contextOptionalPayload{present: true, status: scalarObserved}, nil
 	}
 	buffer := make([]byte, length*4)
 	var used int
 	converted := f.stringBytes(value, corefoundation.CFRange{Length: corefoundation.CFIndex(length)}, uint32(corefoundation.KCFStringEncodingUTF8), 0, false, unsafe.SliceData(buffer), len(buffer), &used)
 	runtime.KeepAlive(buffer)
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return contextOptionalPayload{status: scalarInvalid}, err
 	}
 	if converted != length || used <= 0 || used > len(buffer) || used > 65536 || !utf8.Valid(buffer[:used]) {
-		return "", nil
+		return contextOptionalPayload{status: scalarInvalid}, nil
 	}
-	return string(buffer[:used]), nil
+	return contextOptionalPayload{text: string(buffer[:used]), present: true, status: scalarObserved}, nil
 }

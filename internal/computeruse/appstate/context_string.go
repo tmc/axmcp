@@ -27,19 +27,6 @@ func contextElementString(el *axuiautomation.Element, name string) string {
 }
 
 func contextStringValue(value uintptr) string {
-	if value == 0 || contextCFTypeID == nil || contextCFTypeID(value) != uintptr(corefoundation.CFStringGetTypeID()) {
-		return ""
-	}
-	s := corefoundation.CFStringRef(value)
-	length := corefoundation.CFStringGetLength(s)
-	if length < 0 || length > 16384 {
-		return ""
-	}
-	buffer := make([]byte, 65537)
-	var used corefoundation.CFIndex
-	converted := corefoundation.CFStringGetBytes(s, corefoundation.CFRange{Length: length}, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8), 0, false, buffer, len(buffer), &used)
-	if converted != length || used < 0 || used > len(buffer) {
-		return ""
-	}
-	return string(buffer[:used])
+	text, _ := contextScalarString(value)
+	return text
 }

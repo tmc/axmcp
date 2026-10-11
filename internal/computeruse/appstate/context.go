@@ -28,6 +28,7 @@ type ContextNode struct {
 	Help                   string
 	Placeholder            string
 	ValueDescription       string
+	scalarObservation      contextScalarObservation
 }
 
 // ContextCapture owns no accessibility handles or action-session authority.
@@ -255,7 +256,11 @@ func CaptureContextWindow(ctx context.Context, info computeruse.AppInfo, windowI
 		if err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: scalar.floating, ValueType: scalar.valueType, Focused: focusedNode, SelectedText: selectedText, RoleDescription: roleDescription, RoleDescriptionPresent: roleDescriptionPresent}
+		observation := scalar.observation
+		if len(out.Nodes) >= maxNodes {
+			observation = contextScalarObservation{}
+		}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: scalar.floating, ValueType: scalar.valueType, scalarObservation: observation, Focused: focusedNode, SelectedText: selectedText, RoleDescription: roleDescription, RoleDescriptionPresent: roleDescriptionPresent}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}
