@@ -129,23 +129,23 @@ func TestNativeFixture(t *testing.T) {
 		if result.Window.WindowID != id || result.Window.Title != "Appshot Same Title" || result.Image != nil {
 			t.Fatalf("window metadata=%+v image=%v", result.Window, result.Image)
 		}
-		if !strings.Contains(result.Context, `[0] AXWindow role_description="`) {
+		if !strings.Contains(result.Context, `standard window Appshot Same Title`) {
 			t.Fatal("native window role description missing")
 		}
 		if !strings.Contains(result.Context, "appshot-distinctive-window-") {
 			t.Fatal("distinctive AX text missing")
 		}
-		for _, marker := range []string{`help="appshot-help-hint"`, `placeholder="appshot-placeholder-hint"`, `value_description="appshot-value-description-hint"`} {
+		for _, marker := range []string{`Help: appshot-help-hint`, `Placeholder: appshot-placeholder-hint`, `Details: appshot-value-description-hint`} {
 			if !strings.Contains(result.Context, marker) {
 				t.Fatalf("native descriptive attribute missing: %s", marker)
 			}
 		}
-		for _, role := range []string{"AXScrollBar", "AXValueIndicator"} {
+		for _, role := range []string{"scroll bar", "value indicator"} {
 			found := false
 			for _, line := range strings.Split(result.Context, "\n") {
-				if strings.Contains(line, "] "+role+" ") {
+				if strings.Contains(line, role+" ") {
 					found = true
-					if !strings.Contains(line, `value="0"`) || !strings.Contains(line, `value_type="float"`) {
+					if !strings.Contains(line, `(settable, float) 0`) || !strings.Contains(line, `(settable, float)`) {
 						t.Fatalf("native %s numeric value missing: %s", role, line)
 					}
 				}
@@ -481,7 +481,7 @@ func TestNativeFixture(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(dir, "web-window-"+strconv.FormatUint(uint64(w.WindowID()), 10)+".txt"), []byte(shot.Context), 0600); err != nil {
 					t.Fatal(err)
 				}
-				if !strings.Contains(shot.Context, "AXWebArea") {
+				if !strings.Contains(shot.Context, "HTML content") {
 					continue
 				}
 				found = true
@@ -489,7 +489,7 @@ func TestNativeFixture(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(dir, "web-context.txt"), []byte(shot.Context), 0600); err != nil {
 					t.Fatal(err)
 				}
-				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", "appshot-web-visible-link", `url="https://example.invalid/appshot-link?a=1&amp;b=2"`, `url="https://example.invalid/appshot-fixture"`} {
+				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", "appshot-web-visible-link", `URL: https://example.invalid/appshot-link?a=1&amp;b=2`, `URL: https://example.invalid/appshot-fixture`} {
 					if !strings.Contains(shot.Context, marker) {
 						t.Fatalf("visible web marker %s missing; diagnostic=%s", marker, dir)
 					}

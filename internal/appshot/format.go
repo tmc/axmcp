@@ -2,9 +2,7 @@ package appshot
 
 import (
 	"errors"
-	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -72,7 +70,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 		info.NodeCount++
 		secure := n.SecureValue || strings.Contains(strings.ToLower(n.Role), "secure")
 		selected := n.Focused && !secure && selectionRole(n.Role)
-		if (selected && len(n.SelectedText) > o.MaxTextBytes) || len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || len(n.Identifier) > o.MaxTextBytes || (!secure && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
+		if (selected && len(n.SelectedText) > o.MaxTextBytes) || len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || (!secure && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
 			info.Truncated = true
 			info.Limit = "max_text_bytes"
 			break
@@ -85,29 +83,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 		if depth > 64 {
 			depth = 64
 		}
-		line := strings.Repeat("  ", depth) + fmt.Sprintf("[%d] %s", i, normalized(n.Role))
-		for _, f := range []struct{ name, value string }{{"role_description", n.RoleDescription}, {"title", n.Title}, {"description", n.Description}, {"identifier", n.Identifier}, {"url", n.URL}} {
-			if f.value != "" {
-				line += " " + f.name + "=" + strconv.Quote(normalized(f.value))
-			}
-		}
-		if !secure {
-			for _, f := range []struct{ name, value string }{{"help", n.Help}, {"placeholder", n.Placeholder}, {"value_description", n.ValueDescription}} {
-				if f.value != "" {
-					line += " " + f.name + "=" + strconv.Quote(normalized(f.value))
-				}
-			}
-		}
-		if secure {
-			line += " value=[secure value omitted]"
-		} else if n.Value != "" {
-			line += " value=" + strconv.Quote(normalized(n.Value))
-			if n.FloatValue {
-				line += ` value_type="float"`
-			}
-		}
-		line += fmt.Sprintf(" enabled=%t settable=%t", n.Enabled, n.Settable)
-		line = body(line) + "\n"
+		line := body(strings.Repeat("\t", depth)+nativeRow(n)) + "\n"
 		if b.Len()+len(line)+len(truncated)+len(footer) > o.MaxTextBytes {
 			info.Truncated = true
 			info.Limit = "max_text_bytes"

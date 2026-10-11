@@ -1,0 +1,563 @@
+[
+  {
+    "Name": "baseline/0",
+    "Node": {
+      "Role": "AXWindow",
+      "Title": "Appshot Same Title",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "standard window",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "standard window Appshot Same Title"
+  },
+  {
+    "Name": "baseline/1",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "appshot-help-hint",
+      "Placeholder": "",
+      "Value": "appshot-distinctive-window-0",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text Help: appshot-help-hint, Value: appshot-distinctive-window-0"
+  },
+  {
+    "Name": "baseline/2",
+    "Node": {
+      "Role": "AXTextField",
+      "Title": "",
+      "Description": "appshot-field-label",
+      "Help": "appshot-field-help",
+      "Placeholder": "appshot-placeholder-hint",
+      "Value": "appshot-field-value",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "text field",
+      "float_value": false,
+      "value_description": "appshot-value-description-hint"
+    },
+    "Want": "text field (settable) Description: appshot-field-label, Help: appshot-field-help, Value: appshot-field-value, Details: appshot-value-description-hint, Placeholder: appshot-placeholder-hint"
+  },
+  {
+    "Name": "baseline/3",
+    "Node": {
+      "Role": "AXSlider",
+      "Title": "",
+      "Description": "appshot-slider-label",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0.125",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "slider",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "slider (settable, float) Description: appshot-slider-label, Value: 0.125"
+  },
+  {
+    "Name": "baseline/4",
+    "Node": {
+      "Role": "AXValueIndicator",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0.125",
+      "Settable": true,
+      "Enabled": false,
+      "role_description": "value indicator",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "value indicator (settable, float) 0.125"
+  },
+  {
+    "Name": "baseline/5",
+    "Node": {
+      "Role": "AXCheckBox",
+      "Title": "appshot-check-title",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "1",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "checkbox",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "checkbox appshot-check-title, Value: 1"
+  },
+  {
+    "Name": "baseline/8",
+    "Node": {
+      "Role": "AXScrollArea",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "scroll area",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "scroll area"
+  },
+  {
+    "Name": "baseline/10",
+    "Node": {
+      "Role": "AXScrollBar",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "scroll bar",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "scroll bar (settable, float) 0"
+  },
+  {
+    "Name": "baseline/11",
+    "Node": {
+      "Role": "AXValueIndicator",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": true,
+      "Enabled": false,
+      "role_description": "value indicator",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "value indicator (settable, float) 0"
+  },
+  {
+    "Name": "baseline/16",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "appshot-counter-1",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text appshot-counter-1"
+  },
+  {
+    "Name": "baseline/21",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "Appshot Same Title",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text Appshot Same Title"
+  },
+  {
+    "Name": "negative/0",
+    "Node": {
+      "Role": "AXWindow",
+      "Title": "Appshot Same Title",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "standard window",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "standard window Appshot Same Title"
+  },
+  {
+    "Name": "negative/1",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "appshot-help-hint",
+      "Placeholder": "",
+      "Value": "appshot-distinctive-window-0",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text Help: appshot-help-hint, Value: appshot-distinctive-window-0"
+  },
+  {
+    "Name": "negative/2",
+    "Node": {
+      "Role": "AXTextField",
+      "Title": "",
+      "Description": "appshot-field-label",
+      "Help": "appshot-field-help",
+      "Placeholder": "appshot-placeholder-hint",
+      "Value": "appshot-field-value",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "text field",
+      "float_value": false,
+      "value_description": "appshot-value-description-hint"
+    },
+    "Want": "text field (settable) Description: appshot-field-label, Help: appshot-field-help, Value: appshot-field-value, Details: appshot-value-description-hint, Placeholder: appshot-placeholder-hint"
+  },
+  {
+    "Name": "negative/3",
+    "Node": {
+      "Role": "AXSlider",
+      "Title": "",
+      "Description": "appshot-slider-label",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "-0.25",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "slider",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "slider (settable, float) Description: appshot-slider-label, Value: -0.25"
+  },
+  {
+    "Name": "negative/4",
+    "Node": {
+      "Role": "AXValueIndicator",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "-0.25",
+      "Settable": true,
+      "Enabled": false,
+      "role_description": "value indicator",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "value indicator (settable, float) -0.25"
+  },
+  {
+    "Name": "negative/5",
+    "Node": {
+      "Role": "AXCheckBox",
+      "Title": "appshot-check-title",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "checkbox",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "checkbox appshot-check-title, Value: 0"
+  },
+  {
+    "Name": "negative/8",
+    "Node": {
+      "Role": "AXScrollArea",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "scroll area",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "scroll area"
+  },
+  {
+    "Name": "negative/10",
+    "Node": {
+      "Role": "AXScrollBar",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "scroll bar",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "scroll bar (settable, float) 0"
+  },
+  {
+    "Name": "negative/11",
+    "Node": {
+      "Role": "AXValueIndicator",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": true,
+      "Enabled": false,
+      "role_description": "value indicator",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "value indicator (settable, float) 0"
+  },
+  {
+    "Name": "negative/16",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "appshot-counter-1",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text appshot-counter-1"
+  },
+  {
+    "Name": "negative/22",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "Appshot Same Title",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text Appshot Same Title"
+  },
+  {
+    "Name": "disabled/0",
+    "Node": {
+      "Role": "AXWindow",
+      "Title": "Appshot Same Title",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "standard window",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "standard window Appshot Same Title"
+  },
+  {
+    "Name": "disabled/1",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "appshot-help-hint",
+      "Placeholder": "",
+      "Value": "appshot-distinctive-window-0",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text Help: appshot-help-hint, Value: appshot-distinctive-window-0"
+  },
+  {
+    "Name": "disabled/2",
+    "Node": {
+      "Role": "AXTextField",
+      "Title": "",
+      "Description": "appshot-field-label",
+      "Help": "appshot-field-help",
+      "Placeholder": "appshot-placeholder-hint",
+      "Value": "appshot-field-value",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "text field",
+      "float_value": false,
+      "value_description": "appshot-value-description-hint"
+    },
+    "Want": "text field Description: appshot-field-label, Help: appshot-field-help, Value: appshot-field-value, Details: appshot-value-description-hint, Placeholder: appshot-placeholder-hint"
+  },
+  {
+    "Name": "disabled/3",
+    "Node": {
+      "Role": "AXSlider",
+      "Title": "",
+      "Description": "appshot-slider-label",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "-0.25",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "slider",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "slider Description: appshot-slider-label, Value: -0.25"
+  },
+  {
+    "Name": "disabled/4",
+    "Node": {
+      "Role": "AXValueIndicator",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "-0.25",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "value indicator",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "value indicator -0.25"
+  },
+  {
+    "Name": "disabled/5",
+    "Node": {
+      "Role": "AXCheckBox",
+      "Title": "appshot-check-title",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "checkbox",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "checkbox appshot-check-title, Value: 0"
+  },
+  {
+    "Name": "disabled/8",
+    "Node": {
+      "Role": "AXScrollArea",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "scroll area",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "scroll area"
+  },
+  {
+    "Name": "disabled/10",
+    "Node": {
+      "Role": "AXScrollBar",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": true,
+      "Enabled": true,
+      "role_description": "scroll bar",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "scroll bar (settable, float) 0"
+  },
+  {
+    "Name": "disabled/11",
+    "Node": {
+      "Role": "AXValueIndicator",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "0",
+      "Settable": true,
+      "Enabled": false,
+      "role_description": "value indicator",
+      "float_value": true,
+      "value_description": ""
+    },
+    "Want": "value indicator (settable, float) 0"
+  },
+  {
+    "Name": "disabled/16",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "appshot-counter-1",
+      "Settable": false,
+      "Enabled": false,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text appshot-counter-1"
+  },
+  {
+    "Name": "disabled/22",
+    "Node": {
+      "Role": "AXStaticText",
+      "Title": "",
+      "Description": "",
+      "Help": "",
+      "Placeholder": "",
+      "Value": "Appshot Same Title",
+      "Settable": false,
+      "Enabled": true,
+      "role_description": "text",
+      "float_value": false,
+      "value_description": ""
+    },
+    "Want": "text Appshot Same Title"
+  }
+]

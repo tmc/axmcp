@@ -1,0 +1,70 @@
+package appshot
+
+import "strings"
+
+// nativeRow renders the scalar rows observed in the controlled AppKit captures.
+// Unqualified roles and URL payloads retain a conservative textual fallback.
+func nativeRow(n Node) string {
+	role := n.RoleDescription
+	if role == "" {
+		switch n.Role {
+		case "AXWindow":
+			role = "standard window"
+		case "AXStaticText":
+			role = "text"
+		case "AXTextField":
+			role = "text field"
+		case "AXSecureTextField":
+			role = "secure text field"
+		case "AXSearchField":
+			role = "search field"
+		case "AXSlider":
+			role = "slider"
+		case "AXValueIndicator":
+			role = "value indicator"
+		case "AXCheckBox":
+			role = "checkbox"
+		case "AXScrollArea":
+			role = "scroll area"
+		case "AXTextArea":
+			role = "text entry area"
+		case "AXScrollBar":
+			role = "scroll bar"
+		default:
+			role = n.Role
+		}
+	}
+	secure := n.SecureValue || strings.Contains(strings.ToLower(n.Role), "secure")
+	row := role
+	if n.Settable && !secure {
+		if n.FloatValue && n.Value != "" {
+			row += " (settable, float)"
+		} else {
+			row += " (settable)"
+		}
+	}
+	var payload []string
+	if n.Title != "" {
+		payload = append(payload, n.Title)
+	}
+	for _, f := range []struct{ name, value string }{{"Description", n.Description}, {"Help", n.Help}, {"Value", n.Value}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}, {"URL", n.URL}} {
+		if secure && f.name != "Description" {
+			continue
+		}
+		if f.value == "" {
+			continue
+		}
+		if f.name == "Value" && n.Title == "" && n.Description == "" && n.Help == "" && n.ValueDescription == "" && n.Placeholder == "" && n.URL == "" {
+			payload = append(payload, f.value)
+		} else {
+			payload = append(payload, f.name+": "+f.value)
+		}
+	}
+	if secure {
+		payload = append(payload, "[secure value omitted]")
+	}
+	if len(payload) > 0 {
+		row += " " + strings.Join(payload, ", ")
+	}
+	return row
+}

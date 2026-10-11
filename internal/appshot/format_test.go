@@ -11,7 +11,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -544,9 +543,9 @@ func TestFormatRoleDescription(t *testing.T) {
 		name, description, want string
 		truncated               bool
 	}{
-		{"web area", "HTML content", `role_description="HTML content"`, false},
-		{"escaping", "HTML <& content", `role_description="HTML &lt;&amp; content"`, false},
-		{"absent", "", "[0] AXWebArea enabled=false settable=false", false},
+		{"web area", "HTML content", `HTML content`, false},
+		{"escaping", "HTML <& content", `HTML &lt;&amp; content`, false},
+		{"absent", "", "AXWebArea", false},
 		{"budget", strings.Repeat("x", 1025), "[accessibility tree truncated]", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -567,7 +566,7 @@ func TestFormatURL(t *testing.T) {
 		name, url, want string
 		truncated       bool
 	}{
-		{"URL", "https://example.invalid/?a=1&b=2", `url="https://example.invalid/?a=1&amp;b=2"`, false},
+		{"URL", "https://example.invalid/?a=1&b=2", `URL: https://example.invalid/?a=1&amp;b=2`, false},
 		{"budget", strings.Repeat("x", 1025), "[accessibility tree truncated]", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -609,7 +608,7 @@ func TestFormatDescriptiveAttributes(t *testing.T) {
 					if strings.Contains(text, tc.value) || strings.Contains(text, field+"=") {
 						t.Fatal("secure description leaked")
 					}
-				} else if !tc.truncated && !strings.Contains(text, field+"="+body(strconv.Quote(tc.value))) {
+				} else if !tc.truncated && !strings.Contains(text, map[string]string{"help": "Help", "placeholder": "Placeholder", "value_description": "Details"}[field]+": "+body(tc.value)) {
 					t.Fatalf("missing escaped attribute: %q", text)
 				}
 			})
@@ -633,12 +632,12 @@ func TestFormatFloatValue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			n := Node{ElementNode: computeruse.ElementNode{Role: "AXSlider", ParentIndex: -1, Value: tt.value}, FloatValue: tt.floating, SecureValue: tt.secure}
+			n := Node{ElementNode: computeruse.ElementNode{Role: "AXSlider", ParentIndex: -1, Value: tt.value, Settable: true}, FloatValue: tt.floating, SecureValue: tt.secure}
 			text, _, err := format(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, []Node{n}, o)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.Contains(text, `value_type="float"`); got != tt.want {
+			if got := strings.Contains(text, `(settable, float)`); got != tt.want {
 				t.Fatalf("float annotation=%t want=%t context=%q", got, tt.want, text)
 			}
 		})
