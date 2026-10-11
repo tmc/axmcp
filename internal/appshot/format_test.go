@@ -223,7 +223,7 @@ func TestExportPublicationBoundary(t *testing.T) {
 				if len(items) != 1 {
 					t.Fatalf("expected private staging: %v", items)
 				}
-				if _, err := os.Stat(filepath.Join(base, items[0].Name(), "metadata.json")); err != nil {
+				if _, err := os.Stat(filepath.Join(base, items[0].Name(), "payload", "metadata.json")); err != nil {
 					t.Fatalf("gate ran before preparation: %v", err)
 				}
 				switch mode {

@@ -5,7 +5,6 @@ import (
 	"os"
 )
 
-func renameNoReplace(parent *os.File, from, to string) error {
-	fd := int(parent.Fd())
-	return unix.RenameatxNp(fd, from, fd, to, unix.RENAME_EXCL)
+func renameNoReplace(source *os.File, from string, parent *os.File, to string) error {
+	return unix.RenameatxNp(int(source.Fd()), from, int(parent.Fd()), to, unix.RENAME_EXCL)
 }

@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-func renameNoReplace(parent *os.File, from, to string) error {
+func renameNoReplace(source *os.File, from string, parent *os.File, to string) error {
 	return errors.New("atomic appshot export unsupported on this platform")
 }
 

@@ -74,8 +74,41 @@ func exportChecked(ctx context.Context, directory string, result Result, check f
 	if err = p.Mkdir(stage, 0700); err != nil {
 		return err
 	}
-	defer p.RemoveAll(stage)
-	root, err := p.OpenRoot(stage)
+	identity, err := p.Lstat(stage)
+	if err != nil {
+		return err
+	}
+	// Never recursively clean a mutable name in the outer parent. Even if a
+	// writer substitutes that name, cleanup can only remove an empty entry.
+	defer func() {
+		if exportStageMatches(p, stage, identity) == nil {
+			p.Remove(stage)
+		}
+	}()
+	container, err := p.OpenRoot(stage)
+	if err != nil {
+		return err
+	}
+	defer container.Close()
+	source, err := container.Open(".")
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	opened, err := source.Stat()
+	if err != nil {
+		return err
+	}
+	if !identity.IsDir() || identity.Mode().Perm() != 0700 || !os.SameFile(identity, opened) {
+		return errors.New("export staging directory changed")
+	}
+	if err := container.Mkdir("payload", 0700); err != nil {
+		return err
+	}
+	// This root remains bound to the prepared container if its outer name is
+	// moved. A moved empty container may remain; its replacement is untouched.
+	defer container.RemoveAll("payload")
+	root, err := container.OpenRoot("payload")
 	if err != nil {
 		return err
 	}
@@ -121,7 +154,7 @@ func exportChecked(ctx context.Context, directory string, result Result, check f
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	// The platform operation uses the opened parent descriptor for both names.
+	// Pin the destination parent separately from the private source container.
 	parentFile, err := p.Open(".")
 	if err != nil {
 		return err
@@ -135,5 +168,19 @@ func exportChecked(ctx context.Context, directory string, result Result, check f
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return renameNoReplace(parentFile, stage, filepath.Base(dest))
+	if err := exportStageMatches(p, stage, identity); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return renameNoReplace(source, "payload", parentFile, filepath.Base(dest))
+}
+
+func exportStageMatches(parent *os.Root, name string, identity os.FileInfo) error {
+	current, err := parent.Lstat(name)
+	if err != nil || !current.IsDir() || !os.SameFile(identity, current) {
+		return errors.New("export staging directory changed")
+	}
+	return nil
 }
