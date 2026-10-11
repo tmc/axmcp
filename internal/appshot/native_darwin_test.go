@@ -3,7 +3,9 @@ package appshot
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"image/png"
 	"math"
 	"os"
@@ -460,6 +462,92 @@ func TestNativeFixture(t *testing.T) {
 			assertFixturePixels(t, r, dir)
 		})
 	}
+	t.Run("large image resize", func(t *testing.T) {
+		if !coregraphics.CGPreflightScreenCaptureAccess() {
+			t.Skip("Screen Recording permission missing; large image resize unqualified")
+		}
+		// Restore before subsequent display/scale cases, including an initial
+		// resize command whose acknowledgement times out after it took effect.
+		defer send(t, "resize-small")
+		send(t, "resize-large")
+		var placement struct {
+			WindowID  uint32                  `json:"window_id"`
+			DisplayID uint32                  `json:"display_id"`
+			Scale     float64                 `json:"scale"`
+			Rect      computeruse.CaptureRect `json:"rect"`
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "resize.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &placement); err != nil {
+			t.Fatal(err)
+		}
+		if !ids[placement.WindowID] || placement.Scale <= 0 {
+			t.Fatalf("fixture resize placement=%+v", placement)
+		}
+		// Raw capture is an independent source-size witness; generic appstate
+		// capture has no appshot resize policy.
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		raw, err := appstate.CaptureContextWindow(ctx, int32(cmd.Process.Pid), placement.WindowID, nil, 10000, "required")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if raw.Screenshot == nil || len(raw.PNG) == 0 {
+			t.Fatal("raw fixture capture missing")
+		}
+		if err := ValidatePNG(raw.PNG, raw.Screenshot); err != nil {
+			t.Fatal(err)
+		}
+		source := raw.Screenshot
+		expectedWidth, expectedHeight, err := captureImageSize(source.Width, source.Height)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if expectedWidth == source.Width && expectedHeight == source.Height {
+			t.Skipf("owned window fits display but source%dx%d needs no reduction; large-image qualification unavailable", source.Width, source.Height)
+		}
+		assertFixturePixels(t, Result{PNG: raw.PNG, Context: "appshot-distinctive-window-0"}, dir)
+		shot, err := Capture(t.Context(), selector, placement.WindowID, Options{Image: "required"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if shot.Image == nil || !strings.Contains(shot.Context, "appshot-distinctive-window-0") {
+			t.Fatal("large context/image marker missing")
+		}
+		meta := shot.Image.Metadata
+		if err := ValidatePNG(shot.PNG, &meta); err != nil {
+			t.Fatal(err)
+		}
+		if err := validateWindowImage(shot.Window, &meta); err != nil {
+			t.Fatal(err)
+		}
+		if max(meta.Width, meta.Height) > 1024 || min(meta.Width, meta.Height) > 768 || meta.Width != expectedWidth || meta.Height != expectedHeight {
+			t.Fatalf("source%dx%d output%dx%d expected%dx%d", source.Width, source.Height, meta.Width, meta.Height, expectedWidth, expectedHeight)
+		}
+		hash := sha256.Sum256(shot.PNG)
+		if meta.ImageID != fmt.Sprintf("%x", hash) || meta.ImageID == source.ImageID || bytes.Equal(raw.PNG, shot.PNG) {
+			t.Fatal("resized image hash/bytes are stale")
+		}
+		if meta.TargetWindow != placement.WindowID || meta.GlobalRect != source.GlobalRect || shot.Window.X != raw.Window.X || shot.Window.Y != raw.Window.Y || shot.Window.Width != raw.Window.Width || shot.Window.Height != raw.Window.Height {
+			t.Fatalf("logical window geometry changed: source=%+v image=%+v window=%+v", source, meta, shot.Window)
+		}
+		if math.Abs(meta.GlobalRect.X-placement.Rect.X) > 1 || math.Abs(meta.GlobalRect.Y-placement.Rect.Y) > 1 || math.Abs(meta.GlobalRect.Width-placement.Rect.Width) > 1 || math.Abs(meta.GlobalRect.Height-placement.Rect.Height) > 1 {
+			t.Fatalf("fixture/source geometry mismatch: placement=%+v image=%+v", placement, meta)
+		}
+		if meta.ScaleX != float64(meta.Width)/meta.GlobalRect.Width || meta.ScaleY != float64(meta.Height)/meta.GlobalRect.Height {
+			t.Fatal("transformed pixel scales are stale")
+		}
+		assertFixturePixels(t, shot, dir)
+		if err := os.WriteFile(filepath.Join(dir, "resize-source.png"), raw.PNG, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Export(t.Context(), filepath.Join(dir, "resize-result"), shot); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("owned display=%d source=%dx%d resized=%dx%d backing_scale=%g logical=%+v scales=%g,%g source_hash=%s result_hash=%s artifacts=%s", placement.DisplayID, source.Width, source.Height, meta.Width, meta.Height, placement.Scale, meta.GlobalRect, meta.ScaleX, meta.ScaleY, source.ImageID, meta.ImageID, dir)
+	})
 	t.Run("mixed displays", func(t *testing.T) {
 		if !coregraphics.CGPreflightScreenCaptureAccess() {
 			t.Skip("Screen Recording permission missing; mixed-display pixels unqualified")

@@ -7,6 +7,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var windows: [NSWindow] = []
     var counter = 0
     var drifting = false
+    var smallFrame: NSRect?
     var webCommand = "web"
     var label = NSTextField(labelWithString: "appshot-counter-0")
     let directory: URL
@@ -97,6 +98,39 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             case "occlude": windows[1].setFrame(windows[0].frame, display: true); windows[1].orderFront(nil)
             case "close-sheet": if let sheet = windows[0].attachedSheet { windows[0].endSheet(sheet); sheet.orderOut(nil) }
             case "move": windows[0].setFrameOrigin(NSPoint(x: 300, y: 300))
+            case "resize-large", "resize-small":
+                let window = windows[0]
+                if command == "resize-large" {
+                    smallFrame = window.frame
+                    guard let screen = window.screen ?? NSScreen.main else { return }
+                    let area = screen.visibleFrame
+                    if area.width > 40 && area.height > 40 {
+                        let width = min(1280, area.width - 40)
+                        let height = min(900, area.height - 40)
+                        window.setFrame(NSRect(x: area.midX - width / 2, y: area.midY - height / 2,
+                                               width: width, height: height), display: true)
+                    }
+                } else if let frame = smallFrame {
+                    window.setFrame(frame, display: true)
+                    smallFrame = nil
+                }
+                window.orderFront(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+                    window.contentView!.displayIfNeeded()
+                    let frame = window.frame
+                    let top = NSScreen.screens[0].frame.maxY
+                    let report: [String: Any] = [
+                        "window_id": window.windowNumber, "scale": window.backingScaleFactor,
+                        "display_id": (window.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0,
+                        "rect": ["x": frame.minX, "y": top - frame.maxY,
+                                 "width": frame.width, "height": frame.height]
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: report, options: .sortedKeys) {
+                        try? data.write(to: directory.appendingPathComponent("resize.json"), options: .atomic)
+                    }
+                    try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+                }
+                return
             case let placement where placement.hasPrefix("display "):
                 guard let id = UInt32(placement.dropFirst(8)),
                       let screen = NSScreen.screens.first(where: {
