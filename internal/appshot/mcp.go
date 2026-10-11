@@ -170,7 +170,7 @@ func ModelInputs(tool *mcp.CallToolResult) ([]ModelInput, error) {
 	}
 	data := []byte(metadata.Text)
 	var fallback any
-	if err := json.Unmarshal(data, &fallback); err != nil {
+	if err := decodeMetadata(data, &fallback); err != nil {
 		return nil, fmt.Errorf("decode appshot metadata: %w", err)
 	}
 	if tool.StructuredContent != nil {
@@ -179,7 +179,7 @@ func ModelInputs(tool *mcp.CallToolResult) ([]ModelInput, error) {
 			return nil, err
 		}
 		var structured any
-		if err := json.Unmarshal(structuredData, &structured); err != nil {
+		if err := decodeMetadata(structuredData, &structured); err != nil {
 			return nil, err
 		}
 		if !reflect.DeepEqual(structured, fallback) {
