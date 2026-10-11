@@ -15,6 +15,7 @@ import (
 // ContextNode contains plain capture-local data and a secure-value omission marker.
 type ContextNode struct {
 	computeruse.ElementNode
+	Subrole          string
 	SecureValue      bool
 	FloatValue       bool
 	Focused          bool
@@ -203,7 +204,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if err := boundAXCalls(ctx, el, 12); err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: el.RoleDescription()}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: el.RoleDescription()}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}

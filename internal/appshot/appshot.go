@@ -48,6 +48,7 @@ type ProcessStart struct {
 // Node is a plain accessibility value with explicit secure-value omission.
 type Node struct {
 	computeruse.ElementNode
+	Subrole          string `json:"subrole,omitempty"`
 	SecureValue      bool   `json:"secure_value,omitempty"`
 	FloatValue       bool   `json:"float_value,omitempty"`
 	Focused          bool   `json:"focused,omitempty"`

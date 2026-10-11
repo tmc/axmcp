@@ -37,7 +37,7 @@ func nativeRow(n Node) string {
 			role = n.Role
 		}
 	}
-	secure := n.SecureValue || strings.Contains(strings.ToLower(n.Role), "secure")
+	secure := secureNode(n)
 	row := role
 	if n.Settable && !secure {
 		if n.FloatValue && n.Value != "" {
@@ -74,4 +74,8 @@ func nativeRow(n Node) string {
 
 func nativePreamble(app, title string) string {
 	return "Window: " + strconv.Quote(title) + ", App: " + app + "."
+}
+
+func secureNode(n Node) bool {
+	return n.SecureValue || n.Subrole == "AXSecureTextField" || strings.Contains(strings.ToLower(n.Role), "secure")
 }

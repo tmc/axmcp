@@ -33,7 +33,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 				if tt.change == "cancel" {
 					cancel()
 				}
-				return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}, RoleDescription: "standard window", URL: "https://example.invalid/"}, {ElementNode: computeruse.ElementNode{Index: 1, ParentIndex: 0, Role: "AXSlider", Value: "0.125", Settable: true}, FloatValue: true}, {ElementNode: computeruse.ElementNode{Index: 2, ParentIndex: 0, Role: "AXTextField", Value: "unselected-field-value"}, Focused: true, SelectedText: "selected-range-value"}}}, nil
+				return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}, RoleDescription: "standard window", URL: "https://example.invalid/"}, {ElementNode: computeruse.ElementNode{Index: 1, ParentIndex: 0, Role: "AXSlider", Value: "0.125", Settable: true}, FloatValue: true}, {ElementNode: computeruse.ElementNode{Index: 2, ParentIndex: 0, Role: "AXTextField", Value: "unselected-field-value"}, Focused: true, SelectedText: "selected-range-value"}, {ElementNode: computeruse.ElementNode{Index: 3, ParentIndex: 0, Role: "AXButton"}, Subrole: "AXCloseButton", RoleDescription: "close button"}}}, nil
 			}}
 			o := Options{Image: "omit"}
 			if tt.change == "screen" {
@@ -53,7 +53,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 			if tt.code != "" && (r.Context != "" || r.PNG != nil) {
 				t.Fatal("failed capture leaked content")
 			}
-			if tt.code == "" && (auth != 2 || !strings.Contains(r.Context, `standard window`) || !strings.Contains(r.Context, `URL: https://example.invalid/`) || !strings.Contains(r.Context, `slider (settable, float) 0.125`) || !strings.Contains(r.Context, "Selected text: ```\nselected-range-value\n```")) {
+			if tt.code == "" && (strings.Contains(r.Context, "close button") || auth != 2 || !strings.Contains(r.Context, `standard window`) || !strings.Contains(r.Context, `URL: https://example.invalid/`) || !strings.Contains(r.Context, `slider (settable, float) 0.125`) || !strings.Contains(r.Context, "Selected text: ```\nselected-range-value\n```")) {
 				t.Fatalf("auth checks=%d context=%q", auth, r.Context)
 			}
 		})

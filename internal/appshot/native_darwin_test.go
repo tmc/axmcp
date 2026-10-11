@@ -144,6 +144,11 @@ func TestNativeFixture(t *testing.T) {
 		if result.Window.WindowID != id || result.Window.Title != "Appshot Same Title" || result.Image != nil {
 			t.Fatalf("window metadata=%+v image=%v", result.Window, result.Image)
 		}
+		for _, chrome := range []string{"close button", "full screen button", "minimize button", "increment arrow button", "decrement arrow button", "increment page button", "decrement page button"} {
+			if strings.Contains(result.Context, "\t"+chrome) {
+				t.Fatalf("empty native chrome retained: %s", chrome)
+			}
+		}
 		if !strings.Contains(result.Context, body(nativePreamble(result.App.Name, result.Window.Title))+"\n") {
 			t.Fatal("native framing missing")
 		}

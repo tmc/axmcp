@@ -60,6 +60,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	depths := map[int]int{}
 	selectedText := ""
 	focusedRow := ""
+	retained := nativeRetainedRows(nodes, o.MaxNodes)
 	for i, n := range nodes {
 		if i >= o.MaxNodes {
 			info.Truncated = true
@@ -67,13 +68,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			break
 		}
 		info.NodeCount++
-		secure := n.SecureValue || strings.Contains(strings.ToLower(n.Role), "secure")
-		selected := n.Focused && !secure && selectionRole(n.Role)
-		if (selected && len(n.SelectedText) > o.MaxTextBytes) || len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || (!secure && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
-			info.Truncated = true
-			info.Limit = "max_text_bytes"
-			break
-		}
+
 		depth := 0
 		if d, ok := depths[n.ParentIndex]; ok && n.ParentIndex != n.Index {
 			depth = d + 1
@@ -81,6 +76,16 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 		depths[n.Index] = depth
 		if depth > 64 {
 			depth = 64
+		}
+		if !retained[i] {
+			continue
+		}
+		secure := secureNode(n)
+		selected := n.Focused && !secure && selectionRole(n.Role)
+		if (selected && len(n.SelectedText) > o.MaxTextBytes) || len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || (!secure && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
+			info.Truncated = true
+			info.Limit = "max_text_bytes"
+			break
 		}
 		line := body(strings.Repeat("\t", depth)+nativeRow(n)) + "\n"
 		if b.Len()+len(line)+len(truncated)+len(footer) > o.MaxTextBytes {
