@@ -14,18 +14,19 @@ import (
 // ContextNode contains capture-local data and a secure-plaintext omission marker.
 type ContextNode struct {
 	computeruse.ElementNode
-	Subrole          string
-	SecureValue      bool
-	FloatValue       bool
-	Focused          bool
-	SelectedText     string
-	WebFocus         *ContextNode
-	WebDocument      bool
-	RoleDescription  string
-	URL              string
-	Help             string
-	Placeholder      string
-	ValueDescription string
+	Subrole                string
+	SecureValue            bool
+	FloatValue             bool
+	Focused                bool
+	SelectedText           string
+	WebFocus               *ContextNode
+	WebDocument            bool
+	RoleDescription        string
+	RoleDescriptionPresent bool
+	URL                    string
+	Help                   string
+	Placeholder            string
+	ValueDescription       string
 }
 
 // ContextCapture owns no accessibility handles or action-session authority.
@@ -239,7 +240,11 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if err := boundAXCalls(ctx, el, 12); err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: el.RoleDescription()}
+		roleDescription, roleDescriptionPresent, err := contextRoleDescription(ctx, el.Ref(), lib)
+		if err != nil {
+			return err
+		}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: roleDescription, RoleDescriptionPresent: roleDescriptionPresent}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}

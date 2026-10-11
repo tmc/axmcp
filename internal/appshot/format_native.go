@@ -6,7 +6,8 @@ import "strings"
 // Unqualified roles and URL payloads retain a conservative textual fallback.
 func nativeRow(n Node) string {
 	role := n.RoleDescription
-	if role == "" {
+	emptyRole := role == "" && n.RoleDescriptionPresent && (n.Role == "AXButton" || n.Role == "AXCheckBox")
+	if role == "" && !emptyRole {
 		switch n.Role {
 		case "AXWindow":
 			role = "standard window"
@@ -42,9 +43,15 @@ func nativeRow(n Node) string {
 	row := role
 	if n.Settable && (!secure || secureField) {
 		if !secure && n.FloatValue && n.Value != "" {
-			row += " (settable, float)"
+			if row != "" || !emptyRole {
+				row += " "
+			}
+			row += "(settable, float)"
 		} else {
-			row += " (settable)"
+			if row != "" || !emptyRole {
+				row += " "
+			}
+			row += "(settable)"
 		}
 	}
 	var payload []string
@@ -77,7 +84,10 @@ func nativeRow(n Node) string {
 		payload = append(payload, "[secure value omitted]")
 	}
 	if len(payload) > 0 {
-		row += " " + strings.Join(payload, ", ")
+		if row != "" || !emptyRole {
+			row += " "
+		}
+		row += strings.Join(payload, ", ")
 	}
 	return row
 }

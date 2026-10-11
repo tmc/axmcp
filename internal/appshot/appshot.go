@@ -50,18 +50,21 @@ type ProcessStart struct {
 // Node is a plain accessibility value. Secure fields may contain validated masks.
 type Node struct {
 	computeruse.ElementNode
-	Subrole          string `json:"subrole,omitempty"`
-	SecureValue      bool   `json:"secure_value,omitempty"`
-	FloatValue       bool   `json:"float_value,omitempty"`
-	Focused          bool   `json:"focused,omitempty"`
-	SelectedText     string `json:"selected_text,omitempty"`
-	WebFocus         *Node  `json:"web_focus,omitempty"`
-	WebDocument      bool   `json:"web_document,omitempty"`
-	RoleDescription  string `json:"role_description,omitempty"`
-	URL              string `json:"url,omitempty"`
-	Help             string `json:"help,omitempty"`
-	Placeholder      string `json:"placeholder,omitempty"`
-	ValueDescription string `json:"value_description,omitempty"`
+	Subrole         string `json:"subrole,omitempty"`
+	SecureValue     bool   `json:"secure_value,omitempty"`
+	FloatValue      bool   `json:"float_value,omitempty"`
+	Focused         bool   `json:"focused,omitempty"`
+	SelectedText    string `json:"selected_text,omitempty"`
+	WebFocus        *Node  `json:"web_focus,omitempty"`
+	WebDocument     bool   `json:"web_document,omitempty"`
+	RoleDescription string `json:"role_description,omitempty"`
+	// RoleDescriptionPresent distinguishes a present empty button/checkbox label
+	// from an unavailable description. Nonempty descriptions take precedence.
+	RoleDescriptionPresent bool   `json:"role_description_present,omitempty"`
+	URL                    string `json:"url,omitempty"`
+	Help                   string `json:"help,omitempty"`
+	Placeholder            string `json:"placeholder,omitempty"`
+	ValueDescription       string `json:"value_description,omitempty"`
 }
 
 // TreeInfo reports traversal and formatting limits.
