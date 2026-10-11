@@ -140,6 +140,20 @@ func TestNativeFixture(t *testing.T) {
 				t.Fatalf("native descriptive attribute missing: %s", marker)
 			}
 		}
+		for _, role := range []string{"AXScrollBar", "AXValueIndicator"} {
+			found := false
+			for _, line := range strings.Split(result.Context, "\n") {
+				if strings.Contains(line, "] "+role+" ") {
+					found = true
+					if !strings.Contains(line, `value="0"`) {
+						t.Fatalf("native %s numeric value missing: %s", role, line)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("native %s missing", role)
+			}
+		}
 		for _, marker := range []string{"appshot-secure-placeholder-secret", "appshot-secure-help-secret", "appshot-secure-value-description-secret"} {
 			if strings.Contains(result.Context, marker) {
 				t.Fatal("secure descriptive attribute leaked")

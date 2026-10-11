@@ -10,6 +10,9 @@ func TestContextValueDoesNotReadSecureValues(t *testing.T) {
 		{"secure role", "AXSecureTextField", "", true},
 		{"secure subrole", "AXTextField", "AXSecureTextField", true},
 		{"plain field", "AXTextField", "", false},
+		{"scroll bar", "AXScrollBar", "", false},
+		{"splitter", "AXSplitter", "", false},
+		{"secure scroll bar", "AXScrollBar", "AXSecureTextField", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			reads := 0

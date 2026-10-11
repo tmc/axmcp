@@ -163,7 +163,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if role == "" {
 			return ErrContextTreeUnavailable
 		}
-		value, secure := contextValue(role, subrole, el.Value)
+		value, secure := contextValue(role, subrole, func() string { return contextElementValue(el) })
 		if !secure && (role == "AXTextArea" || role == "AXWebArea") {
 			value = visibleElementText(ctx, el)
 		}
@@ -254,7 +254,7 @@ func contextValue(role, subrole string, read func() string) (string, bool) {
 		return "", true
 	}
 	switch role {
-	case "AXStaticText", "AXTextField", "AXSearchField", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXSlider", "AXValueIndicator", "AXComboBox":
+	case "AXStaticText", "AXTextField", "AXSearchField", "AXCheckBox", "AXRadioButton", "AXSwitch", "AXSlider", "AXScrollBar", "AXSplitter", "AXValueIndicator", "AXComboBox":
 		return read(), false
 	}
 	return "", false

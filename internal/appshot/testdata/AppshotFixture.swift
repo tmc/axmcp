@@ -48,6 +48,8 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             content.addSubview(secure)
             let scroll = NSScrollView(frame: NSRect(x: 300, y: 50, width: 150, height: 150))
             scroll.hasVerticalScroller = true
+            scroll.scrollerStyle = .legacy
+            scroll.autohidesScrollers = false
             let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 130, height: 900))
             editor.string = "appshot-visible-editor\n" + String(repeating: "fixture filler line\n", count: 40) + "appshot-offscreen-document-secret"
             scroll.documentView = editor
