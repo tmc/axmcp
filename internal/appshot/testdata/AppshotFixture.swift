@@ -20,8 +20,9 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
             }
         }
-        if command == "web-focus" {
-            webView.evaluateJavaScript("document.getElementById('field').focus(); document.getElementById('field').setSelectionRange(6,14)") { _, error in
+        if command == "web-focus" || command == "web-focus-empty" {
+            let end = command == "web-focus-empty" ? 6 : 14
+            webView.evaluateJavaScript("document.getElementById('field').focus(); document.getElementById('field').setSelectionRange(6,\(end))") { _, error in
                 if error == nil { complete() }
             }
         } else {
@@ -175,7 +176,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     </body></html>
                     """, baseURL: URL(string: "http://example.invalid/appshot-fixture"))
                 return
-            case "web-focus":
+            case "web-focus", "web-focus-empty":
                 webCommand = command
                 let web = WKWebView(frame: windows[0].contentView!.bounds)
                 web.navigationDelegate = self

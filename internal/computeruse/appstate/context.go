@@ -20,6 +20,7 @@ type ContextNode struct {
 	FloatValue       bool
 	Focused          bool
 	SelectedText     string
+	WebFocus         *ContextNode
 	WebDocument      bool
 	RoleDescription  string
 	URL              string
@@ -205,9 +206,10 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 			return selectionErr
 		}
 		webDocument := false
+		var webFocus *ContextNode
 		if !secure && role == "AXWebArea" {
 			var err error
-			value, selectedText, webDocument, err = webElementText(ctx, el)
+			value, selectedText, webFocus, webDocument, err = webElementText(ctx, el)
 			if err != nil {
 				return err
 			}
@@ -230,6 +232,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 			n.ValueDescription = contextElementString(el, "AXValueDescription")
 		}
 		n.WebDocument = webDocument
+		n.WebFocus = webFocus
 		n.Value = value
 		out.Nodes = append(out.Nodes, n)
 		if err := ctx.Err(); err != nil {

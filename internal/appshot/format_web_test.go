@@ -96,3 +96,62 @@ func TestNativeWebSelection(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeWebEmptyFocus(t *testing.T) {
+	var f struct{ App, Title, Value, Want string }
+	data, err := os.ReadFile("testdata/native_web_empty_focus.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &f); err != nil {
+		t.Fatal(err)
+	}
+	for _, focused := range []bool{false, true} {
+		nodes := []Node{
+			{ElementNode: computeruse.ElementNode{Index: 0, ParentIndex: -1, Role: "AXWindow", Title: f.Title}},
+			{ElementNode: computeruse.ElementNode{Index: 1, ParentIndex: 0, Role: "AXScrollArea"}},
+			{ElementNode: computeruse.ElementNode{Index: 2, ParentIndex: 1, Role: "AXWebArea", Description: "Controlled appshot web focus", Value: f.Value}, RoleDescription: "HTML content", URL: "https://example.invalid/appshot-focus", WebDocument: true, Focused: focused},
+			{ElementNode: computeruse.ElementNode{Index: 3, ParentIndex: 0, Role: "AXStaticText", Value: f.Title}},
+		}
+		nodes[2].WebFocus = &Node{ElementNode: computeruse.ElementNode{Role: "AXTextField", Title: "Controlled focus field", Description: "Controlled focus field", Value: "focus-selected-suffix", Settable: true}, Focused: true, RoleDescription: "text field"}
+		o, _ := (Options{}).Normalize()
+		app := computeruse.AppInfo{Name: f.App}
+		window := computeruse.WindowInfo{Title: f.Title}
+		got, info, err := format(app, window, nil, nodes, o)
+		want := contextHeader(app, window, nil) + body(f.Want) + "\n</appshot>"
+		if err != nil || info.Truncated || got != want {
+			t.Errorf("web-focused=%t native empty focus: err=%v info=%+v\ngot %q\nwant %q", focused, err, info, got, want)
+		}
+	}
+}
+
+func TestWebFocusGuards(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		change    func([]Node)
+		options   Options
+		truncated bool
+	}{
+		{name: "secure document", change: func(n []Node) { n[0].SecureValue = true }},
+		{name: "secure field", change: func(n []Node) { n[0].WebFocus.Subrole = "AXSecureTextField" }},
+		{name: "unfocused", change: func(n []Node) { n[0].WebFocus.Focused = false }},
+		{name: "ordinary node", change: func(n []Node) { n[0].WebDocument = false }},
+		{name: "unsupported role", change: func(n []Node) { n[0].WebFocus.Role = "AXButton" }},
+		{name: "selection wins", change: func(n []Node) { n[0].SelectedText = "selected" }},
+		{name: "omitted document", change: func(n []Node) {}, options: Options{MaxNodes: 1}},
+		{name: "field budget", change: func(n []Node) { n[0].WebFocus.Value = strings.Repeat("q", 1500) }, options: Options{MaxTextBytes: 1024}, truncated: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			nodes := []Node{{ElementNode: computeruse.ElementNode{Role: "AXWebArea", ParentIndex: -1}, WebDocument: true, WebFocus: &Node{ElementNode: computeruse.ElementNode{Role: "AXTextField", Value: "focus-leak-marker"}, Focused: true}}}
+			tt.change(nodes)
+			if tt.name == "omitted document" {
+				nodes = append([]Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, nodes...)
+			}
+			o, _ := tt.options.Normalize()
+			got, info, err := format(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, nodes, o)
+			if err != nil || strings.Contains(got, "focus-leak-marker") || tt.truncated && !info.Truncated {
+				t.Fatalf("err=%v info=%+v text=%q", err, info, got)
+			}
+		})
+	}
+}

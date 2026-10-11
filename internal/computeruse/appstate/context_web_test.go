@@ -183,8 +183,8 @@ func TestWebReadBounds(t *testing.T) {
 			if tt.cancel {
 				cancel()
 			}
-			got, selection, ok, err := webElementText(ctx, app.Root())
-			if selection != "" {
+			got, selection, focus, ok, err := webElementText(ctx, app.Root())
+			if selection != "" || focus != nil {
 				t.Fatal("unexpected selection")
 			}
 			if !errors.Is(err, tt.want) || calls != tt.reads {
@@ -297,15 +297,52 @@ func TestWebAttachmentSelection(t *testing.T) {
 				lib.Retain(value)
 				return value, nil
 			}
-			got, err := webAttachmentSelection(tt.role, tt.subrole, read, lib)
-			if got != tt.want || !errors.Is(err, tt.err) || calls != tt.reads {
+			got, focused, err := webAttachmentSelection(tt.role, tt.subrole, read, lib)
+			if focused != (tt.focused && tt.err == nil && tt.reads == 2) || got != tt.want || !errors.Is(err, tt.err) || calls != tt.reads {
 				t.Fatalf("got %q err=%v reads=%d; want %q err=%v reads=%d", got, err, calls, tt.want, tt.err, tt.reads)
 			}
 		})
 	}
 	calls := 0
-	_, err = webAttachmentSelection("AXTextField", "", func(string) (uintptr, error) { calls++; return 0, context.Canceled }, lib)
+	_, _, err = webAttachmentSelection("AXTextField", "", func(string) (uintptr, error) { calls++; return 0, context.Canceled }, lib)
 	if !errors.Is(err, context.Canceled) || calls != 1 {
 		t.Fatalf("canceled err=%v reads=%d", err, calls)
+	}
+}
+
+func TestWebAttachmentFocusGuards(t *testing.T) {
+	lib, err := cfhandle.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, role, subrole string
+		wrongType           bool
+		text                string
+		want                error
+		reads               int
+	}{
+		{name: "secure", role: "AXTextField", subrole: "AXSecureTextField", want: ErrContextTreeUnavailable},
+		{name: "unsupported", role: "AXButton", want: ErrContextTreeUnavailable},
+		{name: "wrong type", role: "AXTextField", wrongType: true, want: ErrContextTreeUnavailable, reads: 1},
+		{name: "UTF16 bound", role: "AXTextField", text: strings.Repeat("😀", 8193), want: ErrCaptureResourceLimit, reads: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := corefoundation.CFStringCreateWithCString(0, tt.text, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+			defer lib.Release(uintptr(raw))
+			calls := 0
+			n, err := webAttachmentFocus(t.Context(), 0, [4]string{"text field", tt.subrole, "", tt.role}, func(string) (uintptr, error) {
+				calls++
+				v := uintptr(raw)
+				if tt.wrongType {
+					v = uintptr(corefoundation.KCFBooleanTrue)
+				}
+				lib.Retain(v)
+				return v, nil
+			}, lib)
+			if n != nil || !errors.Is(err, tt.want) || calls != tt.reads {
+				t.Fatalf("node=%v err=%v reads=%d", n, err, calls)
+			}
+		})
 	}
 }

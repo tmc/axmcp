@@ -1,0 +1,6 @@
+{
+  "app": "AppshotEmptyFixture",
+  "title": "Appshot Empty Native Probe",
+  "value": "**focus-heading\n**\n[text field: Controlled focus field]\nfocus-last-paragraph",
+  "want": "Window: \"Appshot Empty Native Probe\", App: AppshotEmptyFixture.\nstandard window Appshot Empty Native Probe\n\tscroll area\n\t\tHTML content Description: Controlled appshot web focus, URL: example.invalid/appshot-focus, Value: **focus-heading\n**\n[text field: Controlled focus field]\nfocus-last-paragraph\n\ttext Appshot Empty Native Probe\n\nThe focused UI element is text field (settable) Controlled focus field, Value: focus-selected-suffix"
+}

@@ -138,7 +138,11 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	}
 	nodes := make([]Node, len(raw.Nodes))
 	for i, n := range raw.Nodes {
-		nodes[i] = Node{ElementNode: n.ElementNode, Subrole: n.Subrole, SecureValue: n.SecureValue, FloatValue: n.FloatValue, Focused: n.Focused, SelectedText: n.SelectedText, RoleDescription: n.RoleDescription, WebDocument: n.WebDocument, URL: n.URL, Help: n.Help, Placeholder: n.Placeholder, ValueDescription: n.ValueDescription}
+		nodes[i] = contextNode(n)
+		if n.WebFocus != nil {
+			f := contextNode(*n.WebFocus)
+			nodes[i].WebFocus = &f
+		}
 	}
 	result, err := Build(app, raw.Window, start, nodes, raw.PNG, raw.Screenshot, o, started, time.Now().UTC())
 	if err != nil {
@@ -183,4 +187,8 @@ func captureError(err error) error {
 		code = "image_unavailable"
 	}
 	return NewError(code, err)
+}
+
+func contextNode(n appstate.ContextNode) Node {
+	return Node{ElementNode: n.ElementNode, Subrole: n.Subrole, SecureValue: n.SecureValue, FloatValue: n.FloatValue, Focused: n.Focused, SelectedText: n.SelectedText, RoleDescription: n.RoleDescription, WebDocument: n.WebDocument, URL: n.URL, Help: n.Help, Placeholder: n.Placeholder, ValueDescription: n.ValueDescription}
 }

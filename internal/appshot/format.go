@@ -98,7 +98,31 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			break
 		}
 		b.WriteString(line)
-		if focusedRow == "" && n.Focused {
+		if !secure && n.WebDocument && n.Role == "AXWebArea" && n.WebFocus != nil && n.WebFocus.Focused && n.WebFocus.Role == "AXTextField" && !secureNode(*n.WebFocus) {
+			f := *n.WebFocus
+			oversized := false
+			for _, v := range []string{f.Role, f.Subrole, f.RoleDescription, f.Title, f.Description, f.Value, f.Help, f.Placeholder, f.ValueDescription, f.URL} {
+				if len(v) > o.MaxTextBytes {
+					oversized = true
+					break
+				}
+			}
+			if oversized {
+				info.Truncated = true
+				info.Limit = "max_text_bytes"
+				break
+			}
+			if f.Title == f.Description {
+				f.Description = ""
+			}
+			row := nativeRow(f)
+			if len(row) > o.MaxTextBytes {
+				info.Truncated = true
+				info.Limit = "max_text_bytes"
+				break
+			}
+			focusedRow = row
+		} else if focusedRow == "" && n.Focused {
 			focusedRow = nativeRow(n)
 		}
 		if selectedText == "" && selected {
