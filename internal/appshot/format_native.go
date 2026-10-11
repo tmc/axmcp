@@ -17,6 +17,9 @@ func nativeRow(n Node) string {
 			role = "text"
 		case "AXTextField":
 			role = "text field"
+			if n.Subrole == "AXSecureTextField" {
+				role = "secure text field"
+			}
 		case "AXSecureTextField":
 			role = "secure text field"
 		case "AXSearchField":
@@ -38,9 +41,10 @@ func nativeRow(n Node) string {
 		}
 	}
 	secure := secureNode(n)
+	secureField := secureTextField(n)
 	row := role
-	if n.Settable && !secure {
-		if n.FloatValue && n.Value != "" {
+	if n.Settable && (!secure || secureField) {
+		if !secure && n.FloatValue && n.Value != "" {
 			row += " (settable, float)"
 		} else {
 			row += " (settable)"
@@ -51,8 +55,13 @@ func nativeRow(n Node) string {
 		payload = append(payload, n.Title)
 	}
 	for _, f := range []struct{ name, value string }{{"Description", n.Description}, {"Help", n.Help}, {"Value", n.Value}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}, {"URL", n.URL}} {
-		if secure && f.name != "Description" {
-			continue
+		if secure {
+			if !secureField && f.name != "Description" || f.name == "URL" {
+				continue
+			}
+			if f.name == "Value" {
+				f.value = nativeSecureMask(f.value)
+			}
 		}
 		if f.value == "" {
 			continue
@@ -63,7 +72,7 @@ func nativeRow(n Node) string {
 			payload = append(payload, f.name+": "+f.value)
 		}
 	}
-	if secure {
+	if secure && !secureField {
 		payload = append(payload, "[secure value omitted]")
 	}
 	if len(payload) > 0 {
@@ -78,4 +87,20 @@ func nativePreamble(app, title string) string {
 
 func secureNode(n Node) bool {
 	return n.SecureValue || n.Subrole == "AXSecureTextField" || strings.Contains(strings.ToLower(n.Role), "secure")
+}
+
+func secureTextField(n Node) bool {
+	return n.Role == "AXSecureTextField" || n.Role == "AXTextField" && n.Subrole == "AXSecureTextField"
+}
+
+func nativeSecureMask(value string) string {
+	if len(value) > 3*16384 {
+		return ""
+	}
+	for _, r := range value {
+		if r != 0xf79a {
+			return ""
+		}
+	}
+	return value
 }

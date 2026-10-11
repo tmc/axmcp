@@ -177,10 +177,9 @@ func TestNativeFixture(t *testing.T) {
 				t.Fatalf("native %s missing", role)
 			}
 		}
-		for _, marker := range []string{"appshot-secure-placeholder-secret", "appshot-secure-help-secret", "appshot-secure-value-description-secret"} {
-			if strings.Contains(result.Context, marker) {
-				t.Fatal("secure descriptive attribute leaked")
-			}
+		secureRow := "secure text field (settable) Help: appshot-secure-help-secret, Value: " + strings.Repeat("\uf79a", 32) + ", Details: appshot-secure-value-description-secret, Placeholder: appshot-secure-placeholder-secret"
+		if !strings.Contains(result.Context, "\t"+secureRow+"\n") {
+			t.Fatal("native secure field row missing")
 		}
 		if !strings.Contains(result.Context, editorText) {
 			t.Fatal("full editor value missing")
@@ -271,6 +270,37 @@ func TestNativeFixture(t *testing.T) {
 			present := strings.Contains(shot.Context, "\nThe focused UI element is standard window Appshot Same Title\n")
 			if present != (w.WindowID() == focusedWindow) {
 				t.Fatalf("focus footer=%t window=%d focused=%d", present, w.WindowID(), focusedWindow)
+			}
+		}
+	})
+
+	t.Run("secure masks and focus", func(t *testing.T) {
+		for _, tc := range []struct {
+			command string
+			count   int
+		}{{"focus-secure", 32}, {"secure-empty", 0}, {"secure-short", 1}, {"secure-emoji", 160}} {
+			send(t, tc.command)
+			el := app.FocusedElement()
+			if el == nil {
+				t.Fatal("secure focus unavailable")
+			}
+			id := el.WindowID()
+			secure := el.Subrole() == "AXSecureTextField"
+			el.Release()
+			if !secure || !ids[id] {
+				t.Fatal("secure focus outside retained windows")
+			}
+			shot, err := Capture(t.Context(), selector, id, Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := "secure text field (settable) Help: appshot-secure-help-secret"
+			if tc.count > 0 {
+				row += ", Value: " + strings.Repeat("\uf79a", tc.count)
+			}
+			row += ", Details: appshot-secure-value-description-secret, Placeholder: appshot-secure-placeholder-secret"
+			if !strings.Contains(shot.Context, "\t"+row+"\n") || !strings.Contains(shot.Context, "\nThe focused UI element is "+row+"\n") || strings.Contains(shot.Context, "Selected text:") || strings.Contains(shot.Context, "appshot-secret-must-never-appear") {
+				t.Fatalf("secure mask/focus mismatch: %s", tc.command)
 			}
 		}
 	})

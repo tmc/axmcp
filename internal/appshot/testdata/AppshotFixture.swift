@@ -156,6 +156,16 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             case "focus-window":
                 windows[0].makeKeyAndOrderFront(nil)
                 windows[0].makeFirstResponder(windows[0])
+            case "focus-secure", "secure-empty", "secure-short", "secure-emoji":
+                guard let field = windows[0].contentView!.subviews.compactMap({ $0 as? NSSecureTextField }).first else { return }
+                switch command.trimmingCharacters(in: .whitespacesAndNewlines) {
+                case "secure-empty": field.stringValue = ""
+                case "secure-short": field.stringValue = "a"
+                case "secure-emoji": field.stringValue = String(repeating: "😀", count: 80)
+                default: break
+                }
+                windows[0].makeKeyAndOrderFront(nil)
+                windows[0].makeFirstResponder(field)
             case "select":
                 for view in windows[0].contentView!.subviews {
                     guard let input = view as? NSTextField, !(input is NSSecureTextField), input.isEditable else { continue }

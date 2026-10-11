@@ -45,7 +45,7 @@ type ProcessStart struct {
 	Microseconds int64 `json:"microseconds"`
 }
 
-// Node is a plain accessibility value with explicit secure-value omission.
+// Node is a plain accessibility value. Secure fields may contain validated masks.
 type Node struct {
 	computeruse.ElementNode
 	Subrole          string `json:"subrole,omitempty"`

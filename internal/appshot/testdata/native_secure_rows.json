@@ -1,0 +1,68 @@
+[
+  {
+    "Name": "baseline",
+    "Source": "renderer-matrix/native-body.txt",
+    "Node": {
+      "index": 7,
+      "parent_index": 0,
+      "role": "AXTextField",
+      "subrole": "AXSecureTextField",
+      "role_description": "secure text field",
+      "title": "",
+      "description": "",
+      "value": "",
+      "enabled": true,
+      "settable": true,
+      "float_value": false,
+      "help": "appshot-secure-help-secret",
+      "placeholder": "appshot-secure-placeholder-secret",
+      "value_description": "appshot-secure-value-description-secret",
+      "secure_value": true
+    },
+    "Want": "secure text field (settable) Help: appshot-secure-help-secret, Value: , Details: appshot-secure-value-description-secret, Placeholder: appshot-secure-placeholder-secret"
+  },
+  {
+    "Name": "negative",
+    "Source": "renderer-states/negative-body.txt",
+    "Node": {
+      "index": 7,
+      "parent_index": 0,
+      "role": "AXTextField",
+      "subrole": "AXSecureTextField",
+      "role_description": "secure text field",
+      "title": "",
+      "description": "",
+      "value": "",
+      "enabled": true,
+      "settable": true,
+      "float_value": false,
+      "help": "appshot-secure-help-secret",
+      "placeholder": "appshot-secure-placeholder-secret",
+      "value_description": "appshot-secure-value-description-secret",
+      "secure_value": true
+    },
+    "Want": "secure text field (settable) Help: appshot-secure-help-secret, Value: , Details: appshot-secure-value-description-secret, Placeholder: appshot-secure-placeholder-secret"
+  },
+  {
+    "Name": "disabled",
+    "Source": "renderer-states/disabled-body.txt",
+    "Node": {
+      "index": 7,
+      "parent_index": 0,
+      "role": "AXTextField",
+      "subrole": "AXSecureTextField",
+      "role_description": "secure text field",
+      "title": "",
+      "description": "",
+      "value": "",
+      "enabled": false,
+      "settable": false,
+      "float_value": false,
+      "help": "appshot-secure-help-secret",
+      "placeholder": "appshot-secure-placeholder-secret",
+      "value_description": "appshot-secure-value-description-secret",
+      "secure_value": true
+    },
+    "Want": "secure text field Help: appshot-secure-help-secret, Value: , Details: appshot-secure-value-description-secret, Placeholder: appshot-secure-placeholder-secret"
+  }
+]

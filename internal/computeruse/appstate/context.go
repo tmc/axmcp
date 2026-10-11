@@ -12,7 +12,7 @@ import (
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
 
-// ContextNode contains plain capture-local data and a secure-value omission marker.
+// ContextNode contains capture-local data and a secure-plaintext omission marker.
 type ContextNode struct {
 	computeruse.ElementNode
 	Subrole          string
@@ -185,6 +185,10 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 			floatValue = floating
 			return value
 		})
+		secureField := secure && contextSecureTextField(role, subrole)
+		if secureField {
+			value = contextElementSecureMask(el)
+		}
 		focusedNode := len(out.Nodes) < maxNodes && focused != nil && lib != nil && lib.Equal(el.Ref(), focused.Ref())
 		var selectionErr error
 		selectedText := contextSelectedText(role, secure, focusedNode, func() string {
@@ -204,11 +208,11 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if err := boundAXCalls(ctx, el, 12); err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: el.RoleDescription()}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: (!secure || secureField) && el.IsAttributeSettable("AXValue")}, Subrole: subrole, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: el.RoleDescription()}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}
-		if !secure {
+		if !secure || secureField {
 			n.Help = contextElementString(el, "AXHelp")
 			n.Placeholder = contextElementString(el, "AXPlaceholderValue")
 			n.ValueDescription = contextElementString(el, "AXValueDescription")
@@ -280,7 +284,7 @@ func releaseContextElements(elements []*axuiautomation.Element) {
 	}
 }
 
-// contextValue classifies secure controls before invoking the value accessor.
+// contextValue classifies secure controls before invoking the generic value accessor.
 func contextValue(role, subrole string, read func() string) (string, bool) {
 	if role == "AXSecureTextField" || subrole == "AXSecureTextField" {
 		return "", true
