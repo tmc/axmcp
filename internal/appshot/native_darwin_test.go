@@ -217,6 +217,32 @@ func TestNativeFixture(t *testing.T) {
 		}
 	}
 
+	t.Run("selected text", func(t *testing.T) {
+		send(t, "select")
+		el := app.FocusedElement()
+		if el == nil {
+			t.Fatal("selected fixture focus unavailable")
+		}
+		focusedWindow := el.WindowID()
+		el.Release()
+		if !ids[focusedWindow] {
+			t.Fatal("selected fixture focus outside retained windows")
+		}
+		for _, w := range windows {
+			result, err := Capture(context.Background(), selector, w.WindowID(), Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			selected := strings.Contains(result.Context, "Selected text: ```\nappshot-selected-text\n```\n\nNote:")
+			if selected != (w.WindowID() == focusedWindow) {
+				t.Fatalf("selection=%t captured window=%d focused window=%d", selected, w.WindowID(), focusedWindow)
+			}
+			if w.WindowID() != focusedWindow && strings.Contains(result.Context, "Selected text:") {
+				t.Fatal("foreign-window selection included")
+			}
+		}
+	})
+
 	t.Run("focus preservation", func(t *testing.T) {
 		focus := func() (uint32, bool) {
 			t.Helper()

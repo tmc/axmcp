@@ -62,6 +62,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	b.WriteString(header)
 	info := TreeInfo{}
 	depths := map[int]int{}
+	selectedText := ""
 	for i, n := range nodes {
 		if i >= o.MaxNodes {
 			info.Truncated = true
@@ -70,7 +71,8 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 		}
 		info.NodeCount++
 		secure := n.SecureValue || strings.Contains(strings.ToLower(n.Role), "secure")
-		if len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || len(n.Identifier) > o.MaxTextBytes || (!secure && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
+		selected := n.Focused && !secure && selectionRole(n.Role)
+		if (selected && len(n.SelectedText) > o.MaxTextBytes) || len(n.Role) > o.MaxTextBytes || len(n.RoleDescription) > o.MaxTextBytes || len(n.URL) > o.MaxTextBytes || len(n.Title) > o.MaxTextBytes || len(n.Description) > o.MaxTextBytes || len(n.Identifier) > o.MaxTextBytes || (!secure && (len(n.Value) > o.MaxTextBytes || len(n.Help) > o.MaxTextBytes || len(n.Placeholder) > o.MaxTextBytes || len(n.ValueDescription) > o.MaxTextBytes)) {
 			info.Truncated = true
 			info.Limit = "max_text_bytes"
 			break
@@ -112,8 +114,20 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			break
 		}
 		b.WriteString(line)
+		if selectedText == "" && selected {
+			selectedText = n.SelectedText
+		}
 		if secure {
 			info.OmittedSecureValues++
+		}
+	}
+	if selectedText != "" {
+		suffix := selectionSuffix(selectedText)
+		if b.Len()+len(suffix)+len(truncated)+len(footer) <= o.MaxTextBytes {
+			b.WriteString(suffix)
+		} else if !info.Truncated {
+			info.Truncated = true
+			info.Limit = "max_text_bytes"
 		}
 	}
 	if info.Truncated {

@@ -9,6 +9,7 @@ import (
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
 
 // ContextNode contains plain capture-local data and a secure-value omission marker.
@@ -16,6 +17,8 @@ type ContextNode struct {
 	computeruse.ElementNode
 	SecureValue      bool
 	FloatValue       bool
+	Focused          bool
+	SelectedText     string
 	RoleDescription  string
 	URL              string
 	Help             string
@@ -137,6 +140,14 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 			return ContextCapture{}, errors.Join(ErrContextTargetChanged, err)
 		}
 	}
+	if err := boundAXCalls(ctx, app.Root(), 1); err != nil {
+		return ContextCapture{}, err
+	}
+	focused := app.FocusedElement()
+	if focused != nil {
+		defer focused.Release()
+	}
+	lib, _ := cfhandle.Open()
 	var walk func(*axuiautomation.Element, int, int, computeruse.CaptureRect) error
 	walk = func(el *axuiautomation.Element, parent, depth int, viewport computeruse.CaptureRect) error {
 		if depth > 128 {
@@ -170,6 +181,17 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 			floatValue = floating
 			return value
 		})
+		focusedNode := len(out.Nodes) < maxNodes && focused != nil && lib != nil && lib.Equal(el.Ref(), focused.Ref())
+		var selectionErr error
+		selectedText := contextSelectedText(role, secure, focusedNode, func() string {
+			if selectionErr = boundAXCalls(ctx, el, 1); selectionErr != nil {
+				return ""
+			}
+			return contextElementString(el, "AXSelectedText")
+		})
+		if selectionErr != nil {
+			return selectionErr
+		}
 		if !secure && (role == "AXTextArea" || role == "AXWebArea") {
 			value = visibleElementText(ctx, el)
 		}
@@ -178,7 +200,7 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if err := boundAXCalls(ctx, el, 12); err != nil {
 			return err
 		}
-		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, FloatValue: floatValue, RoleDescription: el.RoleDescription()}
+		n := ContextNode{ElementNode: computeruse.ElementNode{Index: len(out.Nodes), ParentIndex: parent, Role: role, Title: el.Title(), Description: el.Description(), Identifier: el.Identifier(), Enabled: el.IsEnabled(), Settable: !secure && el.IsAttributeSettable("AXValue")}, SecureValue: secure, FloatValue: floatValue, Focused: focusedNode, SelectedText: selectedText, RoleDescription: el.RoleDescription()}
 		if !secure && (role == "AXWebArea" || role == "AXLink") {
 			n.URL = contextElementURL(el)
 		}

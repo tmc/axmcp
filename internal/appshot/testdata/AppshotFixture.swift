@@ -153,6 +153,15 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 sheet.contentView!.addSubview(marker)
                 windows[0].beginSheet(sheet)
                 sheet.contentView!.displayIfNeeded()
+            case "select":
+                for view in windows[0].contentView!.subviews {
+                    guard let input = view as? NSTextField, !(input is NSSecureTextField), input.isEditable else { continue }
+                    input.stringValue = "appshot-prefix appshot-selected-text appshot-suffix"
+                    windows[0].makeFirstResponder(input)
+                    if let editor = input.currentEditor() as? NSTextView {
+                        editor.setSelectedRange((input.stringValue as NSString).range(of: "appshot-selected-text"))
+                    }
+                }
             case "exit":
                 try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
                 NSApplication.shared.terminate(nil)
