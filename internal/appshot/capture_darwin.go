@@ -166,6 +166,9 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	if (screenWasGranted || len(raw.PNG) > 0) && f.screenTrusted != nil && !f.screenTrusted() {
 		return Result{}, NewError("permission_denied", errors.New("screen recording permission revoked"))
 	}
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	return result, nil
 }
 
