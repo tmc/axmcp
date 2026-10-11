@@ -129,6 +129,9 @@ func TestNativeFixture(t *testing.T) {
 		if result.Window.WindowID != id || result.Window.Title != "Appshot Same Title" || result.Image != nil {
 			t.Fatalf("window metadata=%+v image=%v", result.Window, result.Image)
 		}
+		if !strings.Contains(result.Context, body(nativePreamble(result.App.Name, result.Window.Title))+"\n") {
+			t.Fatal("native framing missing")
+		}
 		if !strings.Contains(result.Context, `standard window Appshot Same Title`) {
 			t.Fatal("native window role description missing")
 		}
@@ -217,6 +220,29 @@ func TestNativeFixture(t *testing.T) {
 		}
 	}
 
+	t.Run("focus framing", func(t *testing.T) {
+		send(t, "focus-window")
+		focused := app.FocusedElement()
+		if focused == nil {
+			t.Fatal("focused window unavailable")
+		}
+		defer focused.Release()
+		focusedWindow := focused.WindowID()
+		if focused.Role() != "AXWindow" || !ids[focusedWindow] {
+			t.Fatal("fixture focus is not retained window")
+		}
+		for _, w := range windows {
+			shot, err := Capture(t.Context(), selector, w.WindowID(), Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			present := strings.Contains(shot.Context, "\nThe focused UI element is standard window Appshot Same Title\n")
+			if present != (w.WindowID() == focusedWindow) {
+				t.Fatalf("focus footer=%t window=%d focused=%d", present, w.WindowID(), focusedWindow)
+			}
+		}
+	})
+
 	t.Run("selected text", func(t *testing.T) {
 		send(t, "select")
 		el := app.FocusedElement()
@@ -234,6 +260,9 @@ func TestNativeFixture(t *testing.T) {
 				t.Fatal(err)
 			}
 			selected := strings.Contains(result.Context, "Selected text: ```\nappshot-selected-text\n```\n\nNote:")
+			if selected && strings.Contains(result.Context, "The focused UI element is") {
+				t.Fatal("focus sentence emitted beside selection")
+			}
 			if selected != (w.WindowID() == focusedWindow) {
 				t.Fatalf("selection=%t captured window=%d focused window=%d", selected, w.WindowID(), focusedWindow)
 			}

@@ -153,6 +153,9 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 sheet.contentView!.addSubview(marker)
                 windows[0].beginSheet(sheet)
                 sheet.contentView!.displayIfNeeded()
+            case "focus-window":
+                windows[0].makeKeyAndOrderFront(nil)
+                windows[0].makeFirstResponder(windows[0])
             case "select":
                 for view in windows[0].contentView!.subviews {
                     guard let input = view as? NSTextField, !(input is NSSecureTextField), input.isEditable else { continue }

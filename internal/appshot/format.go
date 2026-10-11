@@ -43,14 +43,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	if len(app.Name) > o.MaxTextBytes || len(app.BundleID) > o.MaxTextBytes || len(window.Title) > o.MaxTextBytes {
 		return "", TreeInfo{}, NewError("resource_limit", errors.New("attachment attributes exceed text budget"))
 	}
-	header := `<appshot app="` + attribute(app.Name) + `" bundle-identifier="` + attribute(app.BundleID) + `"`
-	if title := contextTitle(window.Title); title != "" {
-		header += ` window-title="` + attribute(title) + `"`
-	}
-	if image != nil {
-		header += ` image="` + attribute(image.Name) + `"`
-	}
-	header += ">\n"
+	header := contextHeader(app, window, image)
 	const footer = "</appshot>"
 	const truncated = "[accessibility tree truncated]\n"
 	if len(header)+len(footer)+len(truncated) > o.MaxTextBytes {
@@ -58,9 +51,15 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	}
 	var b strings.Builder
 	b.WriteString(header)
+	preamble := body(nativePreamble(app.Name, window.Title)) + "\n"
+	if b.Len()+len(preamble)+len(truncated)+len(footer) > o.MaxTextBytes {
+		return "", TreeInfo{}, NewError("resource_limit", errors.New("attachment preamble exceeds text budget"))
+	}
+	b.WriteString(preamble)
 	info := TreeInfo{}
 	depths := map[int]int{}
 	selectedText := ""
+	focusedRow := ""
 	for i, n := range nodes {
 		if i >= o.MaxNodes {
 			info.Truncated = true
@@ -90,6 +89,9 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			break
 		}
 		b.WriteString(line)
+		if focusedRow == "" && n.Focused {
+			focusedRow = nativeRow(n)
+		}
 		if selectedText == "" && selected {
 			selectedText = n.SelectedText
 		}
@@ -97,8 +99,13 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 			info.OmittedSecureValues++
 		}
 	}
+	suffix := ""
 	if selectedText != "" {
-		suffix := selectionSuffix(selectedText)
+		suffix = selectionSuffix(selectedText)
+	} else if focusedRow != "" {
+		suffix = "\nThe focused UI element is " + body(focusedRow) + "\n"
+	}
+	if suffix != "" {
 		if b.Len()+len(suffix)+len(truncated)+len(footer) <= o.MaxTextBytes {
 			b.WriteString(suffix)
 		} else if !info.Truncated {
@@ -111,4 +118,16 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	}
 	b.WriteString(footer)
 	return b.String(), info, nil
+}
+
+func contextHeader(app computeruse.AppInfo, window computeruse.WindowInfo, image *ImageInfo) string {
+	header := `<appshot app="` + attribute(app.Name) + `" bundle-identifier="` + attribute(app.BundleID) + `"`
+	if title := contextTitle(window.Title); title != "" {
+		header += ` window-title="` + attribute(title) + `"`
+	}
+	if image != nil {
+		header += ` image="` + attribute(image.Name) + `"`
+	}
+	header += ">\n"
+	return header
 }

@@ -1,0 +1,3 @@
+Window: "Appshot Same Title", App: AppshotFixture.
+
+The focused UI element is standard window Appshot Same Title
