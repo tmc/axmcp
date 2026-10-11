@@ -1,9 +1,6 @@
 package appshot
 
-import (
-	"strconv"
-	"strings"
-)
+import "strings"
 
 // nativeRow renders the scalar rows observed in the controlled AppKit captures.
 // Unqualified roles and URL payloads retain a conservative textual fallback.
@@ -86,7 +83,7 @@ func nativeRow(n Node) string {
 }
 
 func nativePreamble(app, title string) string {
-	return "Window: " + strconv.Quote(title) + ", App: " + app + "."
+	return "Window: \"" + title + "\", App: " + app + "."
 }
 
 func secureNode(n Node) bool {
