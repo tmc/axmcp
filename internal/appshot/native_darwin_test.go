@@ -88,13 +88,27 @@ func TestNativeFixture(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	selector := strconv.Itoa(cmd.Process.Pid)
-	apps, err := appstate.ListApps(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolved, err := resolveRunningApp(apps, selector)
-	if err != nil {
-		t.Fatalf("fixture app registration: %v", err)
+	// AppKit readiness does not establish that the running-app listing has
+	// published this new process. Wait for the exact PID before capture begins.
+	registration, cancelRegistration := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancelRegistration()
+	var resolved computeruse.AppInfo
+	backoff := 100 * time.Millisecond
+	for {
+		apps, err := appstate.ListApps(registration)
+		if err != nil {
+			t.Fatalf("fixture app registration: %v", err)
+		}
+		resolved, err = resolveRunningApp(apps, selector)
+		if err == nil {
+			break
+		}
+		select {
+		case <-registration.Done():
+			t.Fatalf("fixture app registration: %v: %v", registration.Err(), err)
+		case <-time.After(backoff):
+		}
+		backoff = min(2*backoff, time.Second)
 	}
 	if resolved.BundleID != "dev.tmc.axmcp.appshotfixture" {
 		t.Fatalf("fixture bundle identity=%q", resolved.BundleID)
