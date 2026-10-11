@@ -76,7 +76,7 @@ func TestCaptureImageProcessingGuards(t *testing.T) {
 					}
 					return !processed || tt.change != "screen"
 				},
-				capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+				capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 					return appstate.ContextCapture{Window: window, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, PNG: data, Screenshot: metadata}, nil
 				},
 				resize: func(_ context.Context, p []byte, m *computeruse.ScreenshotInfo) ([]byte, *computeruse.ScreenshotInfo, error) {

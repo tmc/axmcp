@@ -138,6 +138,10 @@ func ErrorCode(err error) string {
 // Image captures require logical window geometry matching the rounded capture
 // rectangle. Zero screenshot dimensions are filled from the validated PNG.
 func Build(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, nodes []Node, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time) (Result, error) {
+	return build(app, window, birth, nodes, data, metadata, options, started, finished, window.Title)
+}
+
+func build(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, nodes []Node, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time, preambleTitle string) (Result, error) {
 	o, err := options.Normalize()
 	if err != nil {
 		return Result{}, err
@@ -178,7 +182,7 @@ func Build(app computeruse.AppInfo, window computeruse.WindowInfo, birth Process
 	} else if o.Image == "auto" {
 		r.Warnings = append(r.Warnings, "image_unavailable")
 	}
-	r.Context, r.Tree, err = format(app, window, r.Image, nodes, o)
+	r.Context, r.Tree, err = formatWithTitle(app, window, r.Image, nodes, o, preambleTitle)
 	if err != nil {
 		return Result{}, err
 	}

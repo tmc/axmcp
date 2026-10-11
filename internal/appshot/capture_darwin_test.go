@@ -26,7 +26,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 					return ProcessStart{Seconds: 2}, nil
 				}
 				return start, nil
-			}, trusted: func() bool { trust++; return tt.change != "permission" || trust == 1 }, capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+			}, trusted: func() bool { trust++; return tt.change != "permission" || trust == 1 }, capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 				if tt.change == "window" {
 					return appstate.ContextCapture{}, appstate.ErrContextTargetChanged
 				}
@@ -65,7 +65,7 @@ func TestCaptureRetainsScreenHistory(t *testing.T) {
 	f := captureFunctions{resize: captureResizeIdentity,
 		processStart: func(int) (ProcessStart, error) { return start, nil },
 		trusted:      func() bool { return true }, screenTrusted: func() bool { return true },
-		capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+		capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 			return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}}, nil
 		},
 	}
@@ -108,7 +108,7 @@ func TestCaptureInitialPermissions(t *testing.T) {
 				processStart:  func(int) (ProcessStart, error) { return start, nil },
 				trusted:       func() bool { return tc.ax },
 				screenTrusted: func() bool { screens++; return tc.screen },
-				capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+				capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 					captures++
 					raw := appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-initial-marker"}}}}
 					if tc.policy == "required" {

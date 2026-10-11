@@ -241,13 +241,97 @@ func TestNativeFixture(t *testing.T) {
 		}
 	}
 
+	t.Run("title acquisition", func(t *testing.T) {
+		defer send(t, "title-restore")
+		for _, command := range []string{"title-distinct", "title-empty"} {
+			send(t, command)
+			var provider struct {
+				WindowID  uint32 `json:"window_id"`
+				OwnerPID  int    `json:"owner_pid"`
+				CGNumber  uint32 `json:"cg_number"`
+				CGPresent bool   `json:"cg_title_present"`
+				CGTitle   string `json:"cg_title"`
+				AXTitle   string `json:"ax_title"`
+			}
+			data, err := os.ReadFile(filepath.Join(dir, "title.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(data, &provider); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, command+"-provider.json"), data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if provider.OwnerPID != cmd.Process.Pid || provider.CGNumber != provider.WindowID {
+				t.Fatalf("provider identity=%+v", provider)
+			}
+			var target *axuiautomation.Element
+			for _, w := range windows {
+				if w.WindowID() == provider.WindowID {
+					target = w
+				}
+			}
+			if target == nil {
+				t.Fatal("owned title window unavailable")
+			}
+			raw, err := appstate.CaptureContextWindow(t.Context(), resolved, provider.WindowID, target, 10000, "omit")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, present := provider.CGTitle, provider.CGPresent
+			if !present {
+				want, present = provider.AXTitle, true
+			}
+			if raw.Title == nil || raw.Title.Text != want || raw.Title.Present != present || raw.Window.Title != want {
+				t.Fatalf("capture title=%+v window=%q provider=%+v", raw.Title, raw.Window.Title, provider)
+			}
+			rootFound := false
+			for _, n := range raw.Nodes {
+				if n.ParentIndex == -1 && n.Role == "AXWindow" {
+					rootFound = true
+					if n.Title != provider.AXTitle {
+						t.Fatalf("raw AX root title=%q provider=%q", n.Title, provider.AXTitle)
+					}
+				}
+			}
+			if !rootFound {
+				t.Fatal("raw AX root missing")
+			}
+			shot, err := CaptureWindow(t.Context(), resolved, target, start, Options{Image: "omit"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if shot.Window.Title != want || !strings.Contains(shot.Context, body(nativePreamble(shot.App.Name, want))+"\n") {
+				t.Fatalf("title capture metadata=%q want=%q", shot.Window.Title, want)
+			}
+			for name, value := range map[string]any{command + "-raw.json": raw, command + "-result.json": shot, command + "-provider.json": provider} {
+				data, err := json.MarshalIndent(value, "", "  ")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Logf("command=%s CG present=%t text=%q AX text=%q", command, provider.CGPresent, provider.CGTitle, provider.AXTitle)
+			if command == "title-distinct" && (!provider.CGPresent || provider.CGTitle == provider.AXTitle) {
+				t.Log("CG/AX precedence gate unqualified: provider did not expose differing titles")
+			}
+			if command == "title-empty" && (!provider.CGPresent || provider.CGTitle != "") {
+				t.Log("present-empty CG gate unqualified: provider did not expose an empty CG string")
+			}
+		}
+		t.Logf("title evidence=%s", dir)
+	})
+
 	t.Run("role presence controls", func(t *testing.T) {
 		defer send(t, "remove-role-presence-controls")
 		send(t, "add-role-presence-controls")
 		var raw appstate.ContextCapture
 		var target *axuiautomation.Element
 		for _, w := range windows {
-			capture, err := appstate.CaptureContextWindow(t.Context(), int32(cmd.Process.Pid), w.WindowID(), w, 10000, "omit")
+			capture, err := appstate.CaptureContextWindow(t.Context(), resolved, w.WindowID(), w, 10000, "omit")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -566,7 +650,7 @@ func TestNativeFixture(t *testing.T) {
 		// capture has no appshot resize policy.
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 		defer cancel()
-		raw, err := appstate.CaptureContextWindow(ctx, int32(cmd.Process.Pid), placement.WindowID, nil, 10000, "required")
+		raw, err := appstate.CaptureContextWindow(ctx, resolved, placement.WindowID, nil, 10000, "required")
 		if err != nil {
 			t.Fatal(err)
 		}

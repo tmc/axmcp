@@ -40,7 +40,11 @@ func WriteContext(w io.Writer, result Result) error {
 }
 
 func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *ImageInfo, nodes []Node, o Options) (string, TreeInfo, error) {
-	if len(app.Name) > o.MaxTextBytes || len(app.BundleID) > o.MaxTextBytes || len(window.Title) > o.MaxTextBytes {
+	return formatWithTitle(app, window, image, nodes, o, window.Title)
+}
+
+func formatWithTitle(app computeruse.AppInfo, window computeruse.WindowInfo, image *ImageInfo, nodes []Node, o Options, preambleTitle string) (string, TreeInfo, error) {
+	if len(app.Name) > o.MaxTextBytes || len(app.BundleID) > o.MaxTextBytes || len(window.Title) > o.MaxTextBytes || len(preambleTitle) > o.MaxTextBytes {
 		return "", TreeInfo{}, NewError("resource_limit", errors.New("attachment attributes exceed text budget"))
 	}
 	header := contextHeader(app, window, image)
@@ -51,7 +55,7 @@ func format(app computeruse.AppInfo, window computeruse.WindowInfo, image *Image
 	}
 	var b strings.Builder
 	b.WriteString(header)
-	preamble := body(nativePreamble(app.Name, window.Title)) + "\n"
+	preamble := body(nativePreamble(app.Name, preambleTitle)) + "\n"
 	if b.Len()+len(preamble)+len(truncated)+len(footer) > o.MaxTextBytes {
 		return "", TreeInfo{}, NewError("resource_limit", errors.New("attachment preamble exceeds text budget"))
 	}

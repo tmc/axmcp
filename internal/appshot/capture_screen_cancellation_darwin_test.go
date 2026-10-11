@@ -67,7 +67,7 @@ func TestCaptureFinalScreenTermination(t *testing.T) {
 						}
 						return true
 					},
-					capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+					capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 						captures++
 						return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1, Title: "private-final-screen-marker"}}}, PNG: pixels, Screenshot: metadata}, nil
 					},
@@ -97,7 +97,7 @@ func TestCaptureFinalScreenPermissionPrecedence(t *testing.T) {
 			}
 			return true
 		},
-		capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+		capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 			return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 7}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}}, nil
 		},
 	}
@@ -114,7 +114,7 @@ func TestCaptureFinalScreenOmit(t *testing.T) {
 		processStart:  func(int) (ProcessStart, error) { return start, nil },
 		trusted:       func() bool { return true },
 		screenTrusted: func() bool { screens++; return false },
-		capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
+		capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 			captures++
 			return appstate.ContextCapture{Window: computeruse.WindowInfo{WindowID: 7}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}}, nil
 		},

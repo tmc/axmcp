@@ -2,6 +2,7 @@ package appstate
 
 import (
 	"context"
+	"github.com/tmc/axmcp/internal/computeruse"
 	"os"
 	"strconv"
 	"strings"
@@ -60,7 +61,7 @@ func TestContextNativeWebTimeoutReset(t *testing.T) {
 	}
 	web, heading := false, false
 	for _, window := range windows {
-		capture, err := CaptureContextWindow(ctx, int32(pid), window.WindowID(), window, 2000, "omit")
+		capture, err := CaptureContextWindow(ctx, computeruse.AppInfo{PID: pid}, window.WindowID(), window, 2000, "omit")
 		if err != nil {
 			t.Fatal(err)
 		}

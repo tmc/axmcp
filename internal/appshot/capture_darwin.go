@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,7 +102,7 @@ type captureFunctions struct {
 	processStart  func(int) (ProcessStart, error)
 	trusted       func() bool
 	screenTrusted func() bool
-	capture       func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error)
+	capture       func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error)
 	resize        func(context.Context, []byte, *computeruse.ScreenshotInfo) ([]byte, *computeruse.ScreenshotInfo, error)
 }
 
@@ -109,6 +110,9 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	started := time.Now().UTC()
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
+	}
+	if app.PID <= 0 || app.PID > math.MaxInt32 {
+		return Result{}, NewError("invalid_argument", errors.New("invalid process ID"))
 	}
 	current, err := f.processStart(app.PID)
 	if err != nil {
@@ -129,9 +133,17 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	if o.Image == "required" && !screenWasGranted {
 		return Result{}, NewError("permission_denied", errors.New("screen recording permission required"))
 	}
-	raw, err := f.capture(ctx, int32(app.PID), id, window, o.MaxNodes, o.Image)
+	raw, err := f.capture(ctx, app, id, window, o.MaxNodes, o.Image)
 	if err != nil {
 		return Result{}, captureError(err)
+	}
+	preambleTitle := raw.Window.Title
+	if raw.Title != nil {
+		title := *raw.Title
+		preambleTitle = "Unknown"
+		if title.Present {
+			preambleTitle = title.Text
+		}
 	}
 	current, err = f.processStart(app.PID)
 	if err != nil || current != start {
@@ -236,7 +248,7 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 			nodes[i].WebFocus = &f
 		}
 	}
-	result, err := Build(app, raw.Window, start, nodes, raw.PNG, raw.Screenshot, o, started, time.Now().UTC())
+	result, err := build(app, raw.Window, start, nodes, raw.PNG, raw.Screenshot, o, started, time.Now().UTC(), preambleTitle)
 	if err != nil {
 		return Result{}, err
 	}

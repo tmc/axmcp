@@ -31,7 +31,9 @@ type ContextNode struct {
 
 // ContextCapture owns no accessibility handles or action-session authority.
 type ContextCapture struct {
-	Window           computeruse.WindowInfo
+	Window computeruse.WindowInfo
+	// Title is capture-only optional title evidence; nil means it was not supplied.
+	Title            *ContextTitle
 	Nodes            []ContextNode
 	PNG              []byte
 	Screenshot       *computeruse.ScreenshotInfo
@@ -45,12 +47,14 @@ var ErrContextTreeUnavailable = errors.New("context tree unavailable")
 
 // CaptureContextWindow captures an exact retained window, or resolves a window
 // once by ID (zero means focused). It never launches or activates an application.
+// info is the caller-resolved application identity, not an authorization grant.
 // expected remains owned by the caller. All internally obtained handles are released.
-func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expected *axuiautomation.Element, maxNodes int, imageMode string) (ContextCapture, error) {
+func CaptureContextWindow(ctx context.Context, info computeruse.AppInfo, windowID uint32, expected *axuiautomation.Element, maxNodes int, imageMode string) (ContextCapture, error) {
 	var out ContextCapture
-	if pid <= 0 || maxNodes < 1 {
+	if info.PID <= 0 || info.PID > math.MaxInt32 || maxNodes < 1 {
 		return out, fmt.Errorf("invalid context capture options")
 	}
+	pid := int32(info.PID)
 	app := axuiautomation.NewApplicationFromPID(pid)
 	if app == nil {
 		return out, ErrContextWindowNotFound
@@ -119,7 +123,12 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 	if err := boundAXTimeout(ctx, window); err != nil {
 		return out, err
 	}
-	out.Window = computeruse.WindowInfo{WindowID: before.window, Title: window.Title(), X: int(math.Round(before.rect.X)), Y: int(math.Round(before.rect.Y)), Width: int(math.Round(before.rect.Width)), Height: int(math.Round(before.rect.Height))}
+	title, err := contextTitleRead(ctx, window.Ref(), before.window, pid, info.BundleID)
+	if err != nil {
+		return out, err
+	}
+	out.Title = &title
+	out.Window = computeruse.WindowInfo{WindowID: before.window, Title: title.Text, X: int(math.Round(before.rect.X)), Y: int(math.Round(before.rect.Y)), Width: int(math.Round(before.rect.Width)), Height: int(math.Round(before.rect.Height))}
 	if imageMode != "omit" {
 		if !coregraphics.CGPreflightScreenCaptureAccess() {
 			err = ErrContextImageUnavailable

@@ -92,6 +92,29 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             guard let command = try? String(contentsOf: commandURL, encoding: .utf8) else { return }
             try? FileManager.default.removeItem(at: commandURL)
             switch command.trimmingCharacters(in: .whitespacesAndNewlines) {
+            case "title-distinct", "title-empty", "title-restore":
+                let window = windows[0]
+                window.title = command == "title-distinct" ? "appshot-cg-title-marker" : command == "title-empty" ? "" : "Appshot Same Title"
+                window.setAccessibilityTitle(command == "title-restore" ? "Appshot Same Title" : "appshot-ax-title-marker")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+                    var id = UnsafeRawPointer(bitPattern: UInt(window.windowNumber))
+                    let ids = withUnsafeMutablePointer(to: &id) { CFArrayCreate(nil, $0, 1, nil) }
+                    let entries = ids.flatMap { CGWindowListCreateDescriptionFromArray($0) as? [[String: Any]] } ?? []
+                    let entry = entries.first ?? [:]
+                    let name = entry[kCGWindowName as String] as? String
+                    let report: [String: Any] = [
+                        "window_id": window.windowNumber,
+                        "owner_pid": entry[kCGWindowOwnerPID as String] as? NSNumber ?? -1,
+                        "cg_number": entry[kCGWindowNumber as String] as? NSNumber ?? 0,
+                        "cg_title_present": name != nil, "cg_title": name ?? "",
+                        "ax_title": window.accessibilityTitle() ?? ""
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: report, options: .sortedKeys) {
+                        try? data.write(to: directory.appendingPathComponent("title.json"), options: .atomic)
+                    }
+                    try? Data(command.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+                }
+                return
             case "add-role-presence-controls":
                 let button = NSButton(title: "appshot-empty-role-button", target: nil, action: nil)
                 button.frame = NSRect(x: 20, y: 10, width: 210, height: 28)
