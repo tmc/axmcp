@@ -142,14 +142,20 @@ func ParseLSAppInfoList(output string) []RunningApp {
 	var cur RunningApp
 	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimSpace(line)
+		// Unnamed records have neither a quoted name nor an ASN.
+		prefix, header, boundary := strings.Cut(line, ") ")
+		_, numberErr := strconv.Atoi(prefix)
 		switch {
-		case strings.Contains(line, ") \"") && strings.Contains(line, "ASN:"):
+		case boundary && (numberErr == nil || strings.HasPrefix(prefix, "ASN:")):
 			if cur.BundleID != "" {
 				apps = append(apps, cur)
 			}
 			cur = RunningApp{}
-			quoted := line[strings.Index(line, "\"")+1:]
-			cur.Name = quoted[:strings.Index(quoted, "\"")]
+			if _, quoted, ok := strings.Cut(header, `"`); ok {
+				if name, _, closed := strings.Cut(quoted, `"`); closed {
+					cur.Name = name
+				}
+			}
 		case strings.HasPrefix(line, "bundleID="):
 			value := strings.Trim(strings.TrimPrefix(line, "bundleID="), `"`)
 			if value != "" && value != "[ NULL ]" {
