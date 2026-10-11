@@ -16,12 +16,16 @@ import (
 
 // ToolResult packages context and pixels as separate MCP content blocks.
 // The structured metadata and the JSON fallback contain no image bytes.
+// Contexts larger than 1 MiB are rejected.
 func ToolResult(result Result) (*mcp.CallToolResult, error) {
 	if result.Version != 1 || result.Context == "" || result.AppshotID == "" {
 		return nil, NewError("tree_unavailable", errors.New("invalid attachment metadata"))
 	}
 	if err := validateContext(result); err != nil {
-		return nil, NewError("tree_unavailable", err)
+		if ErrorCode(err) == "" {
+			err = NewError("tree_unavailable", err)
+		}
+		return nil, err
 	}
 	if result.Image == nil {
 		if len(result.PNG) != 0 {
@@ -57,7 +61,17 @@ func ToolResult(result Result) (*mcp.CallToolResult, error) {
 	return &mcp.CallToolResult{StructuredContent: metadata, Content: content}, nil
 }
 
+func validateContextSize(text string) error {
+	if len(text) > maxTextBytes {
+		return NewError("resource_limit", errors.New("appshot context exceeds 1 MiB"))
+	}
+	return nil
+}
+
 func validateContext(result Result) error {
+	if err := validateContextSize(result.Context); err != nil {
+		return err
+	}
 	d := xml.NewDecoder(strings.NewReader(result.Context))
 	token, err := d.Token()
 	if err != nil {
@@ -135,6 +149,7 @@ type ModelInput struct {
 
 // ModelInputs converts an MCP attachment into text and an optional original-size
 // image. It accepts the JSON text fallback when structured content is absent.
+// Contexts larger than 1 MiB are rejected.
 func ModelInputs(tool *mcp.CallToolResult) ([]ModelInput, error) {
 	if tool == nil || tool.IsError {
 		return nil, errors.New("appshot tool did not succeed")
@@ -149,6 +164,9 @@ func ModelInputs(tool *mcp.CallToolResult) ([]ModelInput, error) {
 	contextText, ok := tool.Content[1].(*mcp.TextContent)
 	if !ok || contextText == nil {
 		return nil, errors.New("appshot context must be text")
+	}
+	if err := validateContextSize(contextText.Text); err != nil {
+		return nil, err
 	}
 	data := []byte(metadata.Text)
 	var fallback any

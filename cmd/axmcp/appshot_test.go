@@ -383,3 +383,44 @@ func TestAXAppshotWireClientCancellation(t *testing.T) {
 		}
 	}
 }
+
+func TestAXAppshotContextLimitWire(t *testing.T) {
+	fixture := appshotFixture(t)
+	fixture.Context = strings.Replace(fixture.Context, "</appshot>", strings.Repeat("private-oversized-context-", 50000)+"</appshot>", 1)
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	calls, gates := 0, 0
+	registerAXAppshotCapture(server, func(context.Context, axAppshotInput) (appshot.Result, error) { calls++; return fixture, nil }, func(context.Context, appshot.Result) error { gates++; return nil })
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(t.Context(), st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	result, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "ax_appshot", Arguments: map[string]any{"app": "Fixture"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result == nil || !result.IsError || calls != 1 || gates != 0 || len(result.Content) != 1 {
+		t.Fatalf("oversized capture published: err=%v calls=%d gates=%d", err, calls, gates)
+	}
+	text, ok := result.Content[0].(*mcp.TextContent)
+	if !ok || !strings.Contains(text.Text, "resource_limit") || strings.Contains(text.Text, "private") {
+		t.Fatal("unsanitized size failure")
+	}
+	data, err := json.Marshal(result.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var metadata map[string]json.RawMessage
+	if err = json.Unmarshal(data, &metadata); err != nil {
+		t.Fatal(err)
+	}
+	if len(metadata) != 1 || metadata["error"] == nil || bytes.Contains(data, []byte("private")) {
+		t.Fatal("oversized capture metadata published")
+	}
+}

@@ -19,6 +19,7 @@ func Export(ctx context.Context, directory string, result Result) error {
 // ExportChecked calls check after preparing all files and immediately before
 // atomic publication. A rejected check removes staging without publishing.
 // The caller supplies live authorization; Export alone validates owned data.
+// Contexts larger than 1 MiB are rejected before staging.
 func ExportChecked(ctx context.Context, directory string, result Result, check func(context.Context) error) error {
 	return exportChecked(ctx, directory, result, check, writeExportFile)
 }

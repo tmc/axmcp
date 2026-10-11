@@ -11,6 +11,8 @@ import (
 	"github.com/tmc/axmcp/internal/computeruse"
 )
 
+const maxTextBytes = 1 << 20
+
 // Options bounds one capture. Normalize applies defaults and checks limits.
 type Options struct {
 	Image        string `json:"image,omitempty"`
@@ -33,7 +35,7 @@ func (o Options) Normalize() (Options, error) {
 	if o.MaxTextBytes == 0 {
 		o.MaxTextBytes = 262144
 	}
-	if (o.Image != "auto" && o.Image != "required" && o.Image != "omit") || o.TimeoutMS < 1 || o.TimeoutMS > 30000 || o.MaxNodes < 1 || o.MaxNodes > 10000 || o.MaxTextBytes < 1024 || o.MaxTextBytes > 1048576 {
+	if (o.Image != "auto" && o.Image != "required" && o.Image != "omit") || o.TimeoutMS < 1 || o.TimeoutMS > 30000 || o.MaxNodes < 1 || o.MaxNodes > 10000 || o.MaxTextBytes < 1024 || o.MaxTextBytes > maxTextBytes {
 		return o, NewError("invalid_argument", errors.New("invalid capture options"))
 	}
 	return o, nil

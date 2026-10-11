@@ -485,3 +485,58 @@ func TestNativeAppshotWireCancellation(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeAppshotContextLimitWire(t *testing.T) {
+	r, b, w := appshotNativeFixture(t)
+	observed := nativeTestObserve(t, r)
+	original := r.observation
+	w.captureShot = func(context.Context) (appshot.Result, error) {
+		return appshot.Result{Version: 1, AppshotID: "fixture", App: b.target.App, Window: b.target.Window, ProcessStart: b.target.Start, Context: "<appshot app=\"Fixture\" bundle-identifier=\"test.fixture\">\n" + strings.Repeat("private-oversized-context-", 50000) + "</appshot>"}, nil
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	registerNativeAppshotTool(server, r)
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(t.Context(), st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	r.targets[ss] = r.targets[nil]
+	delete(r.targets, nil)
+	target := r.targets[ss]["handle"]
+	result, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "native_appshot", Arguments: map[string]any{"target_handle": "handle", "image": "omit"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result == nil || !result.IsError || w.calls != 1 || len(result.Content) != 1 {
+		t.Fatalf("oversized capture published: calls=%d", w.calls)
+	}
+	text, ok := result.Content[0].(*mcp.TextContent)
+	if !ok || !strings.Contains(text.Text, "resource_limit") || strings.Contains(text.Text, "private") {
+		t.Fatal("unsanitized size failure")
+	}
+	data, err := json.Marshal(result.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var metadata map[string]json.RawMessage
+	if err = json.Unmarshal(data, &metadata); err != nil {
+		t.Fatal(err)
+	}
+	if len(metadata) != 1 || metadata["error"] == nil || bytes.Contains(data, []byte("private")) {
+		t.Fatal("oversized capture metadata published")
+	}
+	if r.observation != original || r.targets[ss]["handle"] != target || target.windows.refs != 1 {
+		t.Fatal("size rejection changed observation or target ownership")
+	}
+	lease, err := r.store.Acquire(observed.StateID)
+	if err != nil {
+		t.Fatal("size rejection invalidated action lease:", err)
+	}
+	lease.Close()
+}
