@@ -68,3 +68,23 @@ func TestOpenPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestHash(t *testing.T) {
+	lib, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var create func(uintptr, string, uint32) uintptr
+	if err := bind(lib.handle, "CFStringCreateWithCString", &create); err != nil {
+		t.Fatal(err)
+	}
+	a, b := create(0, "equal hash fixture", 0x08000100), create(0, "equal hash fixture", 0x08000100)
+	defer lib.Release(a)
+	defer lib.Release(b)
+	if a == 0 || b == 0 || !lib.Equal(a, b) || lib.Hash(a) != lib.Hash(b) {
+		t.Fatal("equal foreign objects must have equal hashes")
+	}
+	if lib.Hash(0) != 0 {
+		t.Fatal("zero reference hash")
+	}
+}

@@ -38,3 +38,9 @@ func ExampleLibrary_Release() {
 	lib.Release(0)
 	// Output:
 }
+
+func ExampleLibrary_Hash() {
+	lib, _ := cfhandle.Open()
+	fmt.Println(lib.Hash(0))
+	// Output: 0
+}

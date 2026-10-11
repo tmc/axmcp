@@ -15,6 +15,7 @@ const framework = "/System/Library/Frameworks/CoreFoundation.framework/CoreFound
 type Library struct {
 	handle  uintptr
 	equal   func(uintptr, uintptr) bool
+	hash    func(uintptr) uintptr
 	retain  func(uintptr) uintptr
 	release func(uintptr)
 }
@@ -36,7 +37,7 @@ func open(path string) (*Library, error) {
 		name string
 		fn   any
 	}{
-		{"CFEqual", &lib.equal}, {"CFRetain", &lib.retain}, {"CFRelease", &lib.release},
+		{"CFEqual", &lib.equal}, {"CFHash", &lib.hash}, {"CFRetain", &lib.retain}, {"CFRelease", &lib.release},
 	} {
 		if err := bind(handle, binding.name, binding.fn); err != nil {
 			_ = purego.Dlclose(handle)
@@ -58,6 +59,15 @@ func bind(handle uintptr, name string, fn any) error {
 // Equal reports CoreFoundation equality. It returns false if either handle is zero.
 func (l *Library) Equal(a, b uintptr) bool {
 	return a != 0 && b != 0 && l.equal(a, b)
+}
+
+// Hash returns the CoreFoundation hash of ref. A zero handle returns zero.
+// Equal objects have equal hashes; different objects may also have equal hashes.
+func (l *Library) Hash(ref uintptr) uintptr {
+	if ref == 0 {
+		return 0
+	}
+	return l.hash(ref)
 }
 
 // Retain acquires one ownership reference. A zero handle is ignored.
