@@ -53,10 +53,18 @@ func ValidatePNG(data []byte, m *computeruse.ScreenshotInfo) error {
 
 func validateWindowImage(w computeruse.WindowInfo, m *computeruse.ScreenshotInfo) error {
 	if m == nil || w.WindowID != m.TargetWindow || w.Width <= 0 || w.Height <= 0 ||
-		float64(w.X) != math.Round(m.GlobalRect.X) || float64(w.Y) != math.Round(m.GlobalRect.Y) ||
-		float64(w.Width) != math.Round(m.GlobalRect.Width) || float64(w.Height) != math.Round(m.GlobalRect.Height) ||
+		!roundedWindowValue(m.GlobalRect.X, w.X) || !roundedWindowValue(m.GlobalRect.Y, w.Y) ||
+		!roundedWindowValue(m.GlobalRect.Width, w.Width) || !roundedWindowValue(m.GlobalRect.Height, w.Height) ||
 		w.ScreenshotWidth != m.Width || w.ScreenshotHeight != m.Height {
 		return NewError("image_unavailable", errors.New("window and image geometry mismatch"))
 	}
 	return nil
+}
+
+// roundedWindowValue compares without rounding the integer window value to a
+// float. The positive limit is exclusive; the negative limit is representable.
+func roundedWindowValue(value float64, window int) bool {
+	value = math.Round(value)
+	limit := float64(int(^uint(0)>>1)) + 1
+	return value >= -limit && value < limit && int(value) == window
 }
