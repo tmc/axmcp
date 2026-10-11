@@ -54,7 +54,11 @@ func nativeRow(n Node) string {
 	if n.Title != "" {
 		payload = append(payload, n.Title)
 	}
-	for _, f := range []struct{ name, value string }{{"Description", n.Description}, {"Help", n.Help}, {"Value", n.Value}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}, {"URL", n.URL}} {
+	fields := []struct{ name, value string }{{"Description", n.Description}, {"Help", n.Help}, {"Value", n.Value}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}, {"URL", n.URL}}
+	if n.WebDocument && n.Role == "AXWebArea" {
+		fields = []struct{ name, value string }{{"Description", n.Description}, {"URL", strings.TrimPrefix(n.URL, "https://")}, {"Value", n.Value}, {"Help", n.Help}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}}
+	}
+	for _, f := range fields {
 		if secure {
 			if !secureField && f.name != "Description" || f.name == "URL" {
 				continue

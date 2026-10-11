@@ -53,6 +53,7 @@ type Node struct {
 	FloatValue       bool   `json:"float_value,omitempty"`
 	Focused          bool   `json:"focused,omitempty"`
 	SelectedText     string `json:"selected_text,omitempty"`
+	WebDocument      bool   `json:"web_document,omitempty"`
 	RoleDescription  string `json:"role_description,omitempty"`
 	URL              string `json:"url,omitempty"`
 	Help             string `json:"help,omitempty"`

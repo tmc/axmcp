@@ -1,0 +1,209 @@
+package appstate
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"github.com/tmc/apple/corefoundation"
+	"github.com/tmc/apple/x/axuiautomation"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
+	"os"
+	"strings"
+	"testing"
+	"unsafe"
+)
+
+// The string, style ranges and expected body were independently recorded from
+// WebKit AX and the OpenAI app preview. This is a controlled-page oracle.
+func TestNativeWebDocument(t *testing.T) {
+	var fixture struct {
+		Text, Want string
+		Runs       []struct {
+			Start, End       int
+			Bold, Underline  bool
+			Link, Attachment string
+		}
+	}
+	data, err := os.ReadFile("testdata/native_web_document.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	var runs []webRun
+	for _, r := range fixture.Runs {
+		runs = append(runs, webRun{r.Start, r.End, r.Bold, r.Underline, r.Link, r.Attachment})
+	}
+	got, err := renderWebText(fixture.Text, runs)
+	if err != nil || got != fixture.Want {
+		t.Fatalf("rendered native document differs:\ngot %q\nwant %q", got, fixture.Want)
+	}
+}
+
+func TestWebRunBoundaries(t *testing.T) {
+	for _, tt := range []struct {
+		name, text string
+		runs       []webRun
+		want       string
+		ok         bool
+	}{
+		{"supplementary", "a😀b", []webRun{{start: 0, end: 1}, {start: 1, end: 3, bold: true}, {start: 3, end: 4}}, "a**😀**b", true},
+		{"split surrogate", "😀", []webRun{{start: 0, end: 1}, {start: 1, end: 2}}, "", false},
+		{"gap", "ab", []webRun{{start: 1, end: 2}}, "", false},
+		{"overlap", "ab", []webRun{{start: 0, end: 2}, {start: 1, end: 2}}, "", false},
+		{"out of bounds", "a", []webRun{{start: 0, end: 2}}, "", false},
+		{"negative", "a", []webRun{{start: -1, end: 1}}, "", false},
+		{"zero run", "a", []webRun{{start: 0, end: 0}}, "", false},
+		{"incomplete", "ab", []webRun{{start: 0, end: 1}}, "", false},
+		{"invalid UTF8", string([]byte{0xff}), nil, "", false},
+		{"attachment mismatch", "password", []webRun{{start: 0, end: 8, attachment: "[secure text field]"}}, "", false},
+		{"attachment", "\ufffc", []webRun{{start: 0, end: 1, attachment: "[secure text field: Password]"}}, "[secure text field: Password]", true},
+		{"oversized document", strings.Repeat("a", 16385), nil, "", false},
+		{"output budget", "\ufffc", []webRun{{start: 0, end: 1, attachment: strings.Repeat("a", 65537)}}, "", false},
+		{"empty", "", nil, "", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := renderWebText(tt.text, tt.runs)
+			ok := err == nil
+			if ok != tt.ok || got != tt.want {
+				t.Fatalf("got %q,%v; want %q,%v", got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}
+
+func TestWebDocumentLength(t *testing.T) {
+	lib, err := cfhandle.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name  string
+		value int64
+		ok    bool
+	}{{"zero", 0, true}, {"native", 127, true}, {"limit", 16384, true}, {"excessive", 16385, false}, {"negative", -1, false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			v := corefoundation.CFNumberCreate(0, corefoundation.KCFNumberSInt64Type, unsafe.Pointer(&tt.value))
+			defer lib.Release(uintptr(v))
+			got, ok := webDocumentLength(uintptr(v))
+			if ok != tt.ok || ok && got != int(tt.value) {
+				t.Fatalf("got %d,%v", got, ok)
+			}
+		})
+	}
+	f := 127.0
+	floating := corefoundation.CFNumberCreate(0, corefoundation.KCFNumberFloat64Type, unsafe.Pointer(&f))
+	defer lib.Release(uintptr(floating))
+	text := corefoundation.CFStringCreateWithCString(0, "127", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+	defer lib.Release(uintptr(text))
+	for _, v := range []uintptr{0, uintptr(floating), uintptr(text)} {
+		if _, ok := webDocumentLength(v); ok {
+			t.Fatal("accepted unsupported count type")
+		}
+	}
+}
+
+// Parameterized AX calls are replaced at the boundary; the returned objects are
+// real CF values. This verifies that rejecting bounds precedes document reads.
+func TestWebReadBounds(t *testing.T) {
+	lib, err := cfhandle.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := axuiautomation.NewApplicationFromPID(int32(os.Getpid()))
+	if app == nil {
+		t.Fatal("create AX application")
+	}
+	defer app.Close()
+	copyOriginal, rangeOriginal, timeoutOriginal := copyParameterizedAttribute, webRangeType, axSetMessagingTimeout
+	defer func() {
+		copyParameterizedAttribute = copyOriginal
+		webRangeType = rangeOriginal
+		axSetMessagingTimeout = timeoutOriginal
+	}()
+	axSetMessagingTimeout = func(uintptr, float32) int32 { return 0 }
+	webRangeType = func() uintptr { return uintptr(corefoundation.CFStringGetTypeID()) }
+	marker := corefoundation.CFStringCreateWithCString(0, "range", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+	defer lib.Release(uintptr(marker))
+	for _, tt := range []struct {
+		name                            string
+		count                           int64
+		actual                          int
+		wrongCount, unsupported, cancel bool
+		want                            error
+		reads                           int
+	}{
+		{name: "valid", count: 5, actual: 5, reads: 3},
+		{name: "oversized advertised", count: 16385, want: ErrCaptureResourceLimit, reads: 2},
+		{name: "negative advertised", count: -1, want: ErrCaptureResourceLimit, reads: 2},
+		{name: "wrong count type", wrongCount: true, want: ErrCaptureResourceLimit, reads: 2},
+		{name: "changed length", count: 5, actual: 4, want: ErrContextTreeUnavailable, reads: 3},
+		{name: "oversized returned", count: 5, actual: 16385, want: ErrCaptureResourceLimit, reads: 3},
+		{name: "unsupported", unsupported: true, reads: 1},
+		{name: "canceled", cancel: true, want: context.Canceled},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			count := corefoundation.CFNumberCreate(0, corefoundation.KCFNumberSInt64Type, unsafe.Pointer(&tt.count))
+			defer lib.Release(uintptr(count))
+			raw := corefoundation.CFStringCreateWithCString(0, strings.Repeat("a", tt.actual), corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+			defer lib.Release(uintptr(raw))
+			document := corefoundation.CFAttributedStringCreate(0, raw, 0)
+			defer lib.Release(uintptr(document))
+			calls := 0
+			copyParameterizedAttribute = func(_ uintptr, key, input uintptr, out *uintptr) int32 {
+				calls++
+				switch contextStringValue(key) {
+				case "AXTextMarkerRangeForUIElement":
+					if tt.unsupported {
+						return -25212
+					}
+					*out = uintptr(marker)
+				case "AXLengthForTextMarkerRange":
+					if input != uintptr(marker) {
+						t.Fatal("wrong range")
+					}
+					*out = uintptr(count)
+					if tt.wrongCount {
+						*out = uintptr(raw)
+					}
+				case "AXAttributedStringForTextMarkerRange":
+					if calls != 3 {
+						t.Fatal("document read before length")
+					}
+					*out = uintptr(document)
+				default:
+					t.Fatal("unexpected AX parameter")
+				}
+				lib.Retain(*out)
+				return 0
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if tt.cancel {
+				cancel()
+			}
+			got, ok, err := webElementText(ctx, app.Root())
+			if !errors.Is(err, tt.want) || calls != tt.reads {
+				t.Fatalf("calls=%d err=%v; want calls=%d err=%v", calls, err, tt.reads, tt.want)
+			}
+			if tt.name == "valid" && (!ok || got != "aaaaa") {
+				t.Fatalf("got %q,%v", got, ok)
+			}
+			if tt.name != "valid" && (ok || got != "") {
+				t.Fatal("rejected document published")
+			}
+		})
+	}
+}
+
+func TestWebOutputLimit(t *testing.T) {
+	_, err := renderWebText("\ufffc", []webRun{{start: 0, end: 1, attachment: strings.Repeat("a", 65537)}})
+	if !errors.Is(err, ErrCaptureResourceLimit) {
+		t.Fatalf("output limit error=%v", err)
+	}
+	_, err = renderWebText(strings.Repeat("a", 16385), nil)
+	if !errors.Is(err, ErrCaptureResourceLimit) {
+		t.Fatalf("UTF-16 limit error=%v", err)
+	}
+}

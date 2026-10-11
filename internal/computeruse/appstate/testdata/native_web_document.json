@@ -1,0 +1,77 @@
+{
+  "Text": "appshot-web-visible-heading\n\n￼appshot-web-visible-button appshot-web-visible-link ￼ ￼offscreen linkappshot-web-offscreen-secret",
+  "Runs": [
+    {
+      "Start": 0,
+      "End": 29,
+      "Bold": true,
+      "Underline": false
+    },
+    {
+      "Start": 29,
+      "End": 30,
+      "Bold": false,
+      "Underline": false,
+      "Attachment": "[button]"
+    },
+    {
+      "Start": 30,
+      "End": 56,
+      "Bold": false,
+      "Underline": false
+    },
+    {
+      "Start": 56,
+      "End": 57,
+      "Bold": false,
+      "Underline": false
+    },
+    {
+      "Start": 57,
+      "End": 81,
+      "Bold": false,
+      "Underline": true,
+      "Link": "https://example.invalid/appshot-link?a=1&b=2"
+    },
+    {
+      "Start": 81,
+      "End": 82,
+      "Bold": false,
+      "Underline": false
+    },
+    {
+      "Start": 82,
+      "End": 83,
+      "Bold": false,
+      "Underline": false,
+      "Attachment": "[secure text field: Fixture password]"
+    },
+    {
+      "Start": 83,
+      "End": 84,
+      "Bold": false,
+      "Underline": false
+    },
+    {
+      "Start": 84,
+      "End": 85,
+      "Bold": false,
+      "Underline": false,
+      "Attachment": "[image: appshot-web-pixel-marker]"
+    },
+    {
+      "Start": 85,
+      "End": 99,
+      "Bold": false,
+      "Underline": true,
+      "Link": "https://example.invalid/appshot-web-offscreen-url"
+    },
+    {
+      "Start": 99,
+      "End": 127,
+      "Bold": false,
+      "Underline": false
+    }
+  ],
+  "Want": "**appshot-web-visible-heading\n**\n[button]appshot-web-visible-button <u>[appshot-web-visible-link](example.invalid/appshot-link?a=1&b=2)</u> [secure text field: Fixture password] [image: appshot-web-pixel-marker]<u>[offscreen link](example.invalid/appshot-web-offscreen-url)</u>appshot-web-offscreen-secret"
+}

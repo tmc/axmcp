@@ -1,0 +1,10 @@
+Window: "Appshot Web Native Probe", App: AppshotWebFixture.
+standard window Appshot Web Native Probe
+	scroll area
+		HTML content Description: Controlled appshot web fixture, URL: example.invalid/appshot-fixture, Value: **appshot-web-visible-heading
+**
+[button]appshot-web-visible-button <u>[appshot-web-visible-link](example.invalid/appshot-link?a=1&b=2)</u> [secure text field: Fixture password] [image: appshot-web-pixel-marker]<u>[offscreen link](example.invalid/appshot-web-offscreen-url)</u>appshot-web-offscreen-secret
+		scroll bar (settable, float) 0
+	text Appshot Web Native Probe
+
+The focused UI element is standard window Appshot Web Native Probe

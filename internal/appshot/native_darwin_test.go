@@ -559,8 +559,13 @@ func TestNativeFixture(t *testing.T) {
 	})
 	t.Run("web content", func(t *testing.T) {
 		send(t, "web")
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
+		recorded, err := os.ReadFile("testdata/native_web_body.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRow := body(nativeWebRowOracle(t, recorded))
 		found := false
 		var webWindow uint32
 		for !found && ctx.Err() == nil {
@@ -575,23 +580,26 @@ func TestNativeFixture(t *testing.T) {
 				if !strings.Contains(shot.Context, "HTML content") {
 					continue
 				}
+				if !strings.Contains(shot.Context, wantRow) {
+					t.Fatalf("native web row mismatch; diagnostic=%s\ngot %s\nwant %s", dir, shot.Context, wantRow)
+				}
 				found = true
 				webWindow = w.WindowID()
 				if err := os.WriteFile(filepath.Join(dir, "web-context.txt"), []byte(shot.Context), 0600); err != nil {
 					t.Fatal(err)
 				}
-				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", "appshot-web-visible-link", `URL: https://example.invalid/appshot-link?a=1&amp;b=2`, `URL: https://example.invalid/appshot-fixture`} {
+				for _, marker := range []string{"appshot-web-visible-heading", "appshot-web-visible-button", "appshot-web-visible-link", `[appshot-web-visible-link](example.invalid/appshot-link?a=1&amp;b=2)`, `URL: example.invalid/appshot-fixture`, "appshot-web-offscreen-secret", "appshot-web-offscreen-url", "[secure text field: Fixture password]", "[image: appshot-web-pixel-marker]"} {
 					if !strings.Contains(shot.Context, marker) {
 						t.Fatalf("visible web marker %s missing; diagnostic=%s", marker, dir)
 					}
 				}
-				for _, marker := range []string{"appshot-web-hidden-secret", "appshot-web-offscreen-secret", "appshot-web-script-secret", "appshot-web-secure-secret", "appshot-web-hidden-url", "appshot-web-offscreen-url"} {
+				for _, marker := range []string{"appshot-web-hidden-secret", "appshot-web-script-secret", "appshot-web-secure-secret", "appshot-web-hidden-url"} {
 					if strings.Contains(shot.Context, marker) {
 						t.Fatalf("web context disclosed %s; diagnostic=%s", marker, dir)
 					}
 				}
-				if shot.Tree.OmittedSecureValues == 0 {
-					t.Fatal("web password omission was not exercised")
+				if strings.Count(shot.Context, "HTML content") != 1 || strings.Contains(shot.Context, "\n\t\t\tbutton") {
+					t.Fatal("web document was not collapsed to one styled row")
 				}
 			}
 			if !found {

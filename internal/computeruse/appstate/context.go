@@ -20,6 +20,7 @@ type ContextNode struct {
 	FloatValue       bool
 	Focused          bool
 	SelectedText     string
+	WebDocument      bool
 	RoleDescription  string
 	URL              string
 	Help             string
@@ -178,6 +179,9 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		}
 		var floatValue bool
 		value, secure := contextValue(role, subrole, func() string {
+			if role == "AXWebArea" {
+				return ""
+			}
 			if role == "AXTextArea" {
 				return contextElementString(el, "AXValue")
 			}
@@ -200,8 +204,16 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 		if selectionErr != nil {
 			return selectionErr
 		}
+		webDocument := false
 		if !secure && role == "AXWebArea" {
-			value = visibleElementText(ctx, el)
+			var err error
+			value, webDocument, err = webElementText(ctx, el)
+			if err != nil {
+				return err
+			}
+			if !webDocument {
+				value = visibleElementText(ctx, el)
+			}
 		}
 		// Visible-range reads set their own per-call timeout. Restore a shared
 		// budget for the remaining attributes and child-list requests.
@@ -217,12 +229,16 @@ func CaptureContextWindow(ctx context.Context, pid int32, windowID uint32, expec
 			n.Placeholder = contextElementString(el, "AXPlaceholderValue")
 			n.ValueDescription = contextElementString(el, "AXValueDescription")
 		}
+		n.WebDocument = webDocument
 		n.Value = value
 		out.Nodes = append(out.Nodes, n)
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if len(out.Nodes) > maxNodes {
+			return nil
+		}
+		if webDocument {
 			return nil
 		}
 		if el.ChildCount() > 10001 {
