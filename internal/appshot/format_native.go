@@ -70,7 +70,7 @@ func nativeRow(n Node) string {
 		if f.value == "" {
 			continue
 		}
-		if f.name == "Value" && n.Title == "" && n.Description == "" && n.Help == "" && n.ValueDescription == "" && n.Placeholder == "" && n.URL == "" {
+		if f.name == "Value" && n.Title == "" && n.Description == "" && n.Help == "" && n.ValueDescription == "" && n.Placeholder == "" && (secure || n.URL == "") {
 			payload = append(payload, f.value)
 		} else {
 			payload = append(payload, f.name+": "+f.value)
