@@ -118,7 +118,7 @@ func TestNativeFixture(t *testing.T) {
 		t.Fatal("connect fixture")
 	}
 	defer app.Close()
-	windows := app.WindowList()
+	windows := waitFixtureWindows(t, app)
 	defer func() {
 		for _, w := range windows {
 			if w != nil {
