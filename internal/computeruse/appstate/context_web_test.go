@@ -33,7 +33,7 @@ func TestNativeWebDocument(t *testing.T) {
 	}
 	var runs []webRun
 	for _, r := range fixture.Runs {
-		runs = append(runs, webRun{r.Start, r.End, r.Bold, r.Underline, r.Link, r.Attachment})
+		runs = append(runs, webRun{start: r.Start, end: r.End, bold: r.Bold, underline: r.Underline, link: r.Link, attachment: r.Attachment})
 	}
 	got, err := renderWebText(fixture.Text, runs)
 	if err != nil || got != fixture.Want {
@@ -205,5 +205,35 @@ func TestWebOutputLimit(t *testing.T) {
 	_, err = renderWebText(strings.Repeat("a", 16385), nil)
 	if !errors.Is(err, ErrCaptureResourceLimit) {
 		t.Fatalf("UTF-16 limit error=%v", err)
+	}
+}
+
+func TestNativeWebStyles(t *testing.T) {
+	var fixtures []struct {
+		Name, Text, Want string
+		Runs             []struct {
+			Start, End                      int
+			Bold, Italic, Underline, Strike bool
+			Link                            string
+		}
+	}
+	data, err := os.ReadFile("testdata/native_web_styles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &fixtures); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fixtures {
+		t.Run(f.Name, func(t *testing.T) {
+			var runs []webRun
+			for _, r := range f.Runs {
+				runs = append(runs, webRun{start: r.Start, end: r.End, bold: r.Bold, italic: r.Italic, underline: r.Underline, strike: r.Strike, link: r.Link})
+			}
+			got, err := renderWebText(f.Text, runs)
+			if err != nil || got != f.Want {
+				t.Fatalf("native style document: err=%v\ngot %q\nwant %q", err, got, f.Want)
+			}
+		})
 	}
 }

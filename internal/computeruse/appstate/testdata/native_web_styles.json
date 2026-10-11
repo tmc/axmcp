@@ -1,0 +1,637 @@
+[
+  {
+    "name": "basic",
+    "text": "style-bold style-strong style-italic style-emphasis\n\nstyle-strike style-delete style-underline\n\nstyle-code style-keyboard style-monospace\n\nstyle-pre-first\nstyle-pre-second\nstyle-bold-italic style-bold-underlined style-strike-italic\n\nstyle-https-link style-http-link style-mail-link\n\nstyle-plain-brackets [x] <y> & *z* _w_ `q`",
+    "want": "**style-bold** **style-strong** *style-italic* *style-emphasis*\n\n~~style-strike~~ ~~style-delete~~ <u>style-underline</u>\n\nstyle-code style-keyboard style-monospace\n\nstyle-pre-first\nstyle-pre-second\n***style-bold-italic*** **<u>style-bold-underlined**</u> *~~style-strike-italic*~~\n\n<u>[style-https-link](example.invalid/style-https?a=1&b=2)</u> <u>[style-http-link](example.invalid/style-http)</u> <u>[style-mail-link](mailto:style@example.invalid)</u>\n\nstyle-plain-brackets [x] <y> & *z* _w_ `q`",
+    "runs": [
+      {
+        "start": 0,
+        "end": 10,
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 10,
+        "end": 11,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 11,
+        "end": 23,
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 23,
+        "end": 24,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 24,
+        "end": 36,
+        "bold": false,
+        "italic": true,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 36,
+        "end": 37,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 37,
+        "end": 51,
+        "bold": false,
+        "italic": true,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 51,
+        "end": 53,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 53,
+        "end": 65,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 65,
+        "end": 66,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 66,
+        "end": 78,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 78,
+        "end": 79,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 79,
+        "end": 94,
+        "bold": false,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 94,
+        "end": 96,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 96,
+        "end": 106,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 106,
+        "end": 107,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 107,
+        "end": 121,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 121,
+        "end": 122,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 122,
+        "end": 137,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 137,
+        "end": 139,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 139,
+        "end": 172,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 172,
+        "end": 189,
+        "bold": true,
+        "italic": true,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 189,
+        "end": 190,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 190,
+        "end": 211,
+        "bold": true,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 211,
+        "end": 212,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 212,
+        "end": 231,
+        "bold": false,
+        "italic": true,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 231,
+        "end": 233,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 233,
+        "end": 249,
+        "bold": false,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": "https://example.invalid/style-https?a=1&b=2"
+      },
+      {
+        "start": 249,
+        "end": 250,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 250,
+        "end": 265,
+        "bold": false,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": "http://example.invalid/style-http"
+      },
+      {
+        "start": 265,
+        "end": 266,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 266,
+        "end": 281,
+        "bold": false,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": "mailto:style@example.invalid"
+      },
+      {
+        "start": 281,
+        "end": 325,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      }
+    ]
+  },
+  {
+    "name": "combinations",
+    "text": "style-flags-0000\n\nstyle-flags-0001\n\nstyle-flags-0010\n\nstyle-flags-0011\n\nstyle-flags-0100\n\nstyle-flags-0101\n\nstyle-flags-0110\n\nstyle-flags-0111\n\nstyle-flags-1000\n\nstyle-flags-1001\n\nstyle-flags-1010\n\nstyle-flags-1011\n\nstyle-flags-1100\n\nstyle-flags-1101\n\nstyle-flags-1110\n\nstyle-flags-1111\n\nstyle-bold-link\n\nstyle-italic-link\n\nstyle-all-link",
+    "want": "style-flags-0000\n\n~~style-flags-0001~~\n\n<u>style-flags-0010</u>\n\n<u>~~style-flags-0011</u>~~\n\n*style-flags-0100*\n\n*~~style-flags-0101*~~\n\n*<u>style-flags-0110*</u>\n\n*<u>~~style-flags-0111*</u>~~\n\n**style-flags-1000**\n\n**~~style-flags-1001**~~\n\n**<u>style-flags-1010**</u>\n\n**<u>~~style-flags-1011**</u>~~\n\n***style-flags-1100***\n\n***~~style-flags-1101***~~\n\n***<u>style-flags-1110***</u>\n\n***<u>~~style-flags-1111***</u>~~\n\n**<u>[style-bold-link](example.invalid/matrix-bold)**</u>\n\n*<u>[style-italic-link](example.invalid/matrix-italic)*</u>\n\n***<u>~~[style-all-link](example.invalid/matrix-all?a=1&b=2)***</u>~~",
+    "runs": [
+      {
+        "start": 0,
+        "end": 18,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 18,
+        "end": 34,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 34,
+        "end": 36,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 36,
+        "end": 52,
+        "bold": false,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 52,
+        "end": 54,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 54,
+        "end": 70,
+        "bold": false,
+        "italic": false,
+        "underline": true,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 70,
+        "end": 72,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 72,
+        "end": 88,
+        "bold": false,
+        "italic": true,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 88,
+        "end": 90,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 90,
+        "end": 106,
+        "bold": false,
+        "italic": true,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 106,
+        "end": 108,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 108,
+        "end": 124,
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 124,
+        "end": 126,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 126,
+        "end": 142,
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 142,
+        "end": 144,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 144,
+        "end": 160,
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 160,
+        "end": 162,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 162,
+        "end": 178,
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 178,
+        "end": 180,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 180,
+        "end": 196,
+        "bold": true,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 196,
+        "end": 198,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 198,
+        "end": 214,
+        "bold": true,
+        "italic": false,
+        "underline": true,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 214,
+        "end": 216,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 216,
+        "end": 232,
+        "bold": true,
+        "italic": true,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 232,
+        "end": 234,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 234,
+        "end": 250,
+        "bold": true,
+        "italic": true,
+        "underline": false,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 250,
+        "end": 252,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 252,
+        "end": 268,
+        "bold": true,
+        "italic": true,
+        "underline": true,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 268,
+        "end": 270,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 270,
+        "end": 286,
+        "bold": true,
+        "italic": true,
+        "underline": true,
+        "strike": true,
+        "link": ""
+      },
+      {
+        "start": 286,
+        "end": 288,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 288,
+        "end": 303,
+        "bold": true,
+        "italic": false,
+        "underline": true,
+        "strike": false,
+        "link": "https://example.invalid/matrix-bold"
+      },
+      {
+        "start": 303,
+        "end": 305,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 305,
+        "end": 322,
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "strike": false,
+        "link": "http://example.invalid/matrix-italic"
+      },
+      {
+        "start": 322,
+        "end": 324,
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "strike": false,
+        "link": ""
+      },
+      {
+        "start": 324,
+        "end": 338,
+        "bold": true,
+        "italic": true,
+        "underline": true,
+        "strike": true,
+        "link": "https://example.invalid/matrix-all?a=1&b=2"
+      }
+    ]
+  }
+]

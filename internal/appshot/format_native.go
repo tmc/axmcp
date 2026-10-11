@@ -56,7 +56,7 @@ func nativeRow(n Node) string {
 	}
 	fields := []struct{ name, value string }{{"Description", n.Description}, {"Help", n.Help}, {"Value", n.Value}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}, {"URL", n.URL}}
 	if n.WebDocument && n.Role == "AXWebArea" {
-		fields = []struct{ name, value string }{{"Description", n.Description}, {"URL", strings.TrimPrefix(n.URL, "https://")}, {"Value", n.Value}, {"Help", n.Help}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}}
+		fields = []struct{ name, value string }{{"Description", n.Description}, {"URL", nativeWebURL(n.URL)}, {"Value", n.Value}, {"Help", n.Help}, {"Details", n.ValueDescription}, {"Placeholder", n.Placeholder}}
 	}
 	for _, f := range fields {
 		if secure {
@@ -107,4 +107,11 @@ func nativeSecureMask(value string) string {
 		}
 	}
 	return value
+}
+
+func nativeWebURL(url string) string {
+	if strings.HasPrefix(url, "https://") {
+		return strings.TrimPrefix(url, "https://")
+	}
+	return strings.TrimPrefix(url, "http://")
 }

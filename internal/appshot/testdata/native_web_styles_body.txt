@@ -1,0 +1,44 @@
+Window: "Appshot Styles Matrix Native Probe", App: AppshotStylesMatrixFixture.
+standard window Appshot Styles Matrix Native Probe
+	scroll area
+		HTML content Description: Controlled appshot style matrix, URL: example.invalid/appshot-fixture, Value: style-flags-0000
+
+~~style-flags-0001~~
+
+<u>style-flags-0010</u>
+
+<u>~~style-flags-0011</u>~~
+
+*style-flags-0100*
+
+*~~style-flags-0101*~~
+
+*<u>style-flags-0110*</u>
+
+*<u>~~style-flags-0111*</u>~~
+
+**style-flags-1000**
+
+**~~style-flags-1001**~~
+
+**<u>style-flags-1010**</u>
+
+**<u>~~style-flags-1011**</u>~~
+
+***style-flags-1100***
+
+***~~style-flags-1101***~~
+
+***<u>style-flags-1110***</u>
+
+***<u>~~style-flags-1111***</u>~~
+
+**<u>[style-bold-link](example.invalid/matrix-bold)**</u>
+
+*<u>[style-italic-link](example.invalid/matrix-italic)*</u>
+
+***<u>~~[style-all-link](example.invalid/matrix-all?a=1&b=2)***</u>~~
+		scroll bar (settable, float) 0
+	text Appshot Styles Matrix Native Probe
+
+The focused UI element is standard window Appshot Styles Matrix Native Probe

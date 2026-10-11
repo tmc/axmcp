@@ -643,6 +643,36 @@ func TestNativeFixture(t *testing.T) {
 			}
 		})
 	})
+	t.Run("web styles", func(t *testing.T) {
+		send(t, "web-styles")
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		recorded, err := os.ReadFile("testdata/native_web_styles_body.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRow := body(nativeWebRowOracle(t, recorded))
+		for ctx.Err() == nil {
+			for _, w := range windows {
+				shot, err := Capture(ctx, selector, w.WindowID(), Options{Image: "omit"}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(shot.Context, "Controlled appshot style matrix") {
+					continue
+				}
+				if !strings.Contains(shot.Context, wantRow) {
+					t.Fatalf("native style row mismatch; diagnostic=%s\ngot %s\nwant %s", dir, shot.Context, wantRow)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "web-styles-context.txt"), []byte(shot.Context), 0600); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatalf("controlled style area absent; diagnostic=%s", dir)
+	})
 	// Replacement keeps the same title while invalidating the retained AX ref.
 	send(t, "replace")
 	changed := false

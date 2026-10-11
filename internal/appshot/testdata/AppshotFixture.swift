@@ -7,6 +7,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     var windows: [NSWindow] = []
     var counter = 0
     var drifting = false
+    var webCommand = "web"
     var label = NSTextField(labelWithString: "appshot-counter-0")
     let directory: URL
 
@@ -14,7 +15,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
-            try? Data("web".utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
+            try? Data(webCommand.utf8).write(to: directory.appendingPathComponent("completed"), options: .atomic)
         }
     }
 
@@ -113,6 +114,7 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 }
                 return
             case "web":
+                webCommand = command
                 let web = WKWebView(frame: windows[0].contentView!.bounds)
                 web.navigationDelegate = self
                 windows[0].contentView = web
@@ -132,6 +134,36 @@ final class Fixture: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                     <script>const secret = "appshot-web-script-secret";</script>
                     </body></html>
                     """, baseURL: URL(string: "https://example.invalid/appshot-fixture"))
+                return
+            case "web-styles":
+                webCommand = command
+                let web = WKWebView(frame: windows[0].contentView!.bounds)
+                web.navigationDelegate = self
+                windows[0].contentView = web
+                windows[0].orderFront(nil)
+                web.loadHTMLString("""
+                    <!doctype html><html><head><title>Controlled appshot style matrix</title></head><body>
+                    <p>style-flags-0000</p>
+                    <p><s>style-flags-0001</s></p>
+                    <p><u>style-flags-0010</u></p>
+                    <p><u><s>style-flags-0011</s></u></p>
+                    <p><i>style-flags-0100</i></p>
+                    <p><i><s>style-flags-0101</s></i></p>
+                    <p><i><u>style-flags-0110</u></i></p>
+                    <p><i><u><s>style-flags-0111</s></u></i></p>
+                    <p><b>style-flags-1000</b></p>
+                    <p><b><s>style-flags-1001</s></b></p>
+                    <p><b><u>style-flags-1010</u></b></p>
+                    <p><b><u><s>style-flags-1011</s></u></b></p>
+                    <p><b><i>style-flags-1100</i></b></p>
+                    <p><b><i><s>style-flags-1101</s></i></b></p>
+                    <p><b><i><u>style-flags-1110</u></i></b></p>
+                    <p><b><i><u><s>style-flags-1111</s></u></i></b></p>
+                    <p><b><a href="https://example.invalid/matrix-bold">style-bold-link</a></b></p>
+                    <p><i><a href="http://example.invalid/matrix-italic">style-italic-link</a></i></p>
+                    <p><b><i><s><a href="https://example.invalid/matrix-all?a=1&amp;b=2">style-all-link</a></s></i></b></p>
+                    </body></html>
+                    """, baseURL: URL(string: "http://example.invalid/appshot-fixture"))
                 return
             case "replace":
                 windows[0].close()

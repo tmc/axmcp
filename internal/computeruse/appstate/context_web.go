@@ -33,9 +33,9 @@ func init() {
 }
 
 type webRun struct {
-	start, end       int // UTF-16 offsets
-	bold, underline  bool
-	link, attachment string
+	start, end                      int // UTF-16 offsets
+	bold, italic, underline, strike bool
+	link, attachment                string
 }
 
 // renderWebText transforms the styles observed in the controlled native oracle.
@@ -71,19 +71,25 @@ func renderWebText(text string, runs []webRun) (string, error) {
 			part = r.attachment
 		}
 		if r.link != "" {
-			part = "[" + part + "](" + strings.TrimPrefix(r.link, "https://") + ")"
+			part = "[" + part + "](" + webURL(r.link) + ")"
 		}
-		if r.underline {
-			part = "<u>" + part + "</u>"
+		tail := ""
+		if r.bold && !r.underline && strings.HasSuffix(part, "\n") {
+			part = strings.TrimSuffix(part, "\n")
+			tail = "\n"
 		}
-		if r.bold {
-			tail := ""
-			if strings.HasSuffix(part, "\n") {
-				part = strings.TrimSuffix(part, "\n")
-				tail = "\n"
+		// Native style tokens close in the same order as they open.
+		open, close := "", ""
+		for _, style := range []struct {
+			enabled     bool
+			open, close string
+		}{{r.bold, "**", "**"}, {r.italic, "*", "*"}, {r.underline, "<u>", "</u>"}, {r.strike, "~~", "~~"}} {
+			if style.enabled {
+				open += style.open
+				close += style.close
 			}
-			part = "**" + part + "**" + tail
 		}
+		part = open + part + close + tail
 		if len(part) > 65536-b.Len() {
 			return "", ErrCaptureResourceLimit
 		}
@@ -175,10 +181,11 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text strin
 		truth := func(v uintptr) bool {
 			return v != 0 && contextCFTypeID(v) == uintptr(corefoundation.CFBooleanGetTypeID()) && corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(v))
 		}
-		r := webRun{start: i, end: i + span.Length, underline: truth(get(attrs, "AXUnderline"))}
+		r := webRun{start: i, end: i + span.Length, underline: truth(get(attrs, "AXUnderline")), strike: truth(get(attrs, "AXStrikethrough"))}
 		font := get(attrs, "AXFont")
 		if font != 0 && contextCFTypeID(font) == uintptr(corefoundation.CFDictionaryGetTypeID()) {
 			r.bold = truth(get(corefoundation.CFDictionaryRef(font), "AXFontBold"))
+			r.italic = truth(get(corefoundation.CFDictionaryRef(font), "AXFontItalic"))
 		}
 		for _, name := range []string{"AXLink", "AXAttachment"} {
 			ref := get(attrs, name)
@@ -303,4 +310,12 @@ func webDocumentLength(value uintptr) (int, bool) {
 		return 0, false
 	}
 	return int(length), true
+}
+
+// webURL shortens the HTTP schemes observed in native web documents.
+func webURL(url string) string {
+	if strings.HasPrefix(url, "https://") {
+		return strings.TrimPrefix(url, "https://")
+	}
+	return strings.TrimPrefix(url, "http://")
 }
