@@ -4,15 +4,23 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 )
 
-// decodeMetadata rejects duplicate decoded names in each object scope.
-// Unmarshal first enforces JSON syntax and its nesting limit before traversal.
+// decodeMetadata preserves numeric tokens and rejects duplicate decoded names.
+// Decode first enforces JSON syntax and its nesting limit before traversal.
 func decodeMetadata(data []byte, value *any) error {
-	if err := json.Unmarshal(data, value); err != nil {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	if err := d.Decode(value); err != nil {
 		return err
 	}
-	return uniqueMetadataValue(json.NewDecoder(bytes.NewReader(data)))
+	if _, err := d.Token(); err != io.EOF {
+		return errors.New("trailing appshot metadata")
+	}
+	d = json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	return uniqueMetadataValue(d)
 }
 
 func uniqueMetadataValue(d *json.Decoder) error {

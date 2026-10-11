@@ -48,7 +48,7 @@ func ToolResult(result Result) (*mcp.CallToolResult, error) {
 	}
 	// Decode a wire copy so clients cannot mutate the capture through metadata.
 	var metadata any
-	if err := json.Unmarshal(data, &metadata); err != nil {
+	if err := decodeMetadata(data, &metadata); err != nil {
 		return nil, err
 	}
 	content := []mcp.Content{
