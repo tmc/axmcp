@@ -1,9 +1,12 @@
 package appshot
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image/png"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -90,7 +93,7 @@ func CaptureWindow(ctx context.Context, app computeruse.AppInfo, window *axuiaut
 
 func captureWindow(ctx context.Context, app computeruse.AppInfo, id uint32, window *axuiautomation.Element, start ProcessStart, o Options, access func(context.Context, computeruse.AppInfo) error) (Result, error) {
 	return captureWith(ctx, app, id, window, start, o, access, captureFunctions{
-		processStart: ReadProcessStart, trusted: ui.IsTrusted, screenTrusted: coregraphics.CGPreflightScreenCaptureAccess, capture: appstate.CaptureContextWindow,
+		processStart: ReadProcessStart, trusted: ui.IsTrusted, screenTrusted: coregraphics.CGPreflightScreenCaptureAccess, capture: appstate.CaptureContextWindow, resize: resizeCapturePNG,
 	})
 }
 
@@ -99,6 +102,7 @@ type captureFunctions struct {
 	trusted       func() bool
 	screenTrusted func() bool
 	capture       func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error)
+	resize        func(context.Context, []byte, *computeruse.ScreenshotInfo) ([]byte, *computeruse.ScreenshotInfo, error)
 }
 
 func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window *axuiautomation.Element, start ProcessStart, o Options, access func(context.Context, computeruse.AppInfo) error, f captureFunctions) (Result, error) {
@@ -136,6 +140,94 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
+	// Never downgrade original identity or integrity failures as image processing.
+	originalPixels := o.Image != "omit" && len(raw.PNG) > 0
+	if o.Image != "omit" && originalPixels {
+		if raw.Screenshot == nil {
+			return Result{}, NewError("image_unavailable", errors.New("image metadata missing"))
+		}
+		if raw.Screenshot.TargetWindow != raw.Window.WindowID {
+			return Result{}, NewError("target_changed", errors.New("image belongs to another window"))
+		}
+		if len(raw.PNG) > 32<<20 {
+			return Result{}, NewError("resource_limit", errors.New("PNG exceeds 32 MiB"))
+		}
+		config, err := png.DecodeConfig(bytes.NewReader(raw.PNG))
+		if err != nil {
+			return Result{}, NewError("image_unavailable", errors.New("invalid PNG header"))
+		}
+		w, h, err := captureImageSize(config.Width, config.Height)
+		if err != nil {
+			return Result{}, err
+		}
+		if (w != config.Width || h != config.Height) && uint64(config.Width)*uint64(config.Height) > 16000000 {
+			return Result{}, NewError("resource_limit", errors.New("image processing source exceeds pixel limit"))
+		}
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		validationErr := ValidatePNG(raw.PNG, raw.Screenshot)
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		if validationErr != nil {
+			return Result{}, validationErr
+		}
+		local := raw.Window
+		if local.ScreenshotWidth == 0 {
+			local.ScreenshotWidth = raw.Screenshot.Width
+		}
+		if local.ScreenshotHeight == 0 {
+			local.ScreenshotHeight = raw.Screenshot.Height
+		}
+		if err := validateWindowImage(local, raw.Screenshot); err != nil {
+			return Result{}, err
+		}
+		if f.resize == nil {
+			return Result{}, NewError("image_unavailable", errors.New("image processor unavailable"))
+		}
+		metadata := *raw.Screenshot
+		metadata.Displays = append([]computeruse.DisplayInfo(nil), raw.Screenshot.Displays...)
+		input := append([]byte(nil), raw.PNG...)
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		pixels, image, err := f.resize(ctx, input, &metadata)
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		if err != nil {
+			if o.Image != "auto" || ErrorCode(err) != "image_unavailable" {
+				return Result{}, err
+			}
+			raw.PNG, raw.Screenshot = nil, nil
+			local.ScreenshotWidth, local.ScreenshotHeight = 0, 0
+		} else {
+			if image == nil || image.TargetWindow != raw.Screenshot.TargetWindow || image.GlobalRect != raw.Screenshot.GlobalRect || !slices.Equal(image.Displays, raw.Screenshot.Displays) {
+				return Result{}, NewError("target_changed", errors.New("processed image target geometry changed"))
+			}
+			if err := ctx.Err(); err != nil {
+				return Result{}, err
+			}
+			validationErr := ValidatePNG(pixels, image)
+			if err := ctx.Err(); err != nil {
+				return Result{}, err
+			}
+			if validationErr != nil {
+				return Result{}, validationErr
+			}
+			raw.PNG, raw.Screenshot = pixels, image
+			local.ScreenshotWidth, local.ScreenshotHeight = image.Width, image.Height
+		}
+		raw.Window = local
+		current, err = f.processStart(app.PID)
+		if err != nil || current != start {
+			return Result{}, NewError("target_changed", errors.New("process changed during image processing"))
+		}
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+	}
 	nodes := make([]Node, len(raw.Nodes))
 	for i, n := range raw.Nodes {
 		nodes[i] = contextNode(n)
@@ -148,7 +240,7 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	if err != nil {
 		return Result{}, err
 	}
-	result.screenRequired = screenWasGranted || len(raw.PNG) > 0
+	result.screenRequired = screenWasGranted || originalPixels
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
@@ -163,7 +255,7 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if (screenWasGranted || len(raw.PNG) > 0) && f.screenTrusted != nil && !f.screenTrusted() {
+	if (screenWasGranted || originalPixels) && f.screenTrusted != nil && !f.screenTrusted() {
 		return Result{}, NewError("permission_denied", errors.New("screen recording permission revoked"))
 	}
 	if err := ctx.Err(); err != nil {

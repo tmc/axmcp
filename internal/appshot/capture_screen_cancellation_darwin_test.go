@@ -57,7 +57,7 @@ func TestCaptureFinalScreenTermination(t *testing.T) {
 					metadata = nil
 				}
 				captures, screens := 0, 0
-				f := captureFunctions{
+				f := captureFunctions{resize: captureResizeIdentity,
 					processStart: func(int) (ProcessStart, error) { return start, nil },
 					trusted:      func() bool { return true },
 					screenTrusted: func() bool {
@@ -86,7 +86,7 @@ func TestCaptureFinalScreenPermissionPrecedence(t *testing.T) {
 	defer cancel()
 	start := ProcessStart{Seconds: 1}
 	screens := 0
-	f := captureFunctions{
+	f := captureFunctions{resize: captureResizeIdentity,
 		processStart: func(int) (ProcessStart, error) { return start, nil },
 		trusted:      func() bool { return true },
 		screenTrusted: func() bool {
@@ -110,7 +110,7 @@ func TestCaptureFinalScreenPermissionPrecedence(t *testing.T) {
 func TestCaptureFinalScreenOmit(t *testing.T) {
 	start := ProcessStart{Seconds: 1}
 	captures, screens := 0, 0
-	f := captureFunctions{
+	f := captureFunctions{resize: captureResizeIdentity,
 		processStart:  func(int) (ProcessStart, error) { return start, nil },
 		trusted:       func() bool { return true },
 		screenTrusted: func() bool { screens++; return false },

@@ -20,7 +20,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 			defer cancel()
 			reads, auth, trust, screen := 0, 0, 0, 0
 			start := ProcessStart{Seconds: 1}
-			f := captureFunctions{processStart: func(int) (ProcessStart, error) {
+			f := captureFunctions{resize: captureResizeIdentity, processStart: func(int) (ProcessStart, error) {
 				reads++
 				if tt.change == "birth" && reads == 2 {
 					return ProcessStart{Seconds: 2}, nil
@@ -62,7 +62,7 @@ func TestCaptureRejectsRevocationAndChurn(t *testing.T) {
 
 func TestCaptureRetainsScreenHistory(t *testing.T) {
 	start := ProcessStart{Seconds: 1}
-	f := captureFunctions{
+	f := captureFunctions{resize: captureResizeIdentity,
 		processStart: func(int) (ProcessStart, error) { return start, nil },
 		trusted:      func() bool { return true }, screenTrusted: func() bool { return true },
 		capture: func(context.Context, int32, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
@@ -104,7 +104,7 @@ func TestCaptureInitialPermissions(t *testing.T) {
 			start := ProcessStart{Seconds: 1}
 			captures, screens := 0, 0
 			pixels, metadata := testPNG(t)
-			f := captureFunctions{
+			f := captureFunctions{resize: captureResizeIdentity,
 				processStart:  func(int) (ProcessStart, error) { return start, nil },
 				trusted:       func() bool { return tc.ax },
 				screenTrusted: func() bool { screens++; return tc.screen },
@@ -137,4 +137,8 @@ func TestCaptureInitialPermissions(t *testing.T) {
 			}
 		})
 	}
+}
+
+func captureResizeIdentity(ctx context.Context, data []byte, metadata *computeruse.ScreenshotInfo) ([]byte, *computeruse.ScreenshotInfo, error) {
+	return data, metadata, ctx.Err()
 }
