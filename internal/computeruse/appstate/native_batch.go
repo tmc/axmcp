@@ -14,24 +14,109 @@ type nativeAXBatchEntry struct {
 	embeddedError int32
 }
 
-// The result owns every admitted raw reference until released or transferred.
-// It borrows neither its input array nor that array's storage.
-type nativeAXBatchResult struct {
-	entries []nativeAXBatchEntry
-	release func(uintptr)
+type nativeBatchOwnerState uint8
+
+const (
+	nativeBatchReady nativeBatchOwnerState = iota
+	nativeBatchPending
+	nativeBatchAdopted
+	nativeBatchClosed
+)
+
+// This receipt records successful logical funding, not AX top-level status or
+// source provenance. Its operation identity is captured before native calls.
+type nativeBatchReceipt struct {
+	lease                        *nativeLease
+	transaction                  *nativeLeaseTransaction
+	origin                       uintptr
+	nonce                        uint64
+	keys, bytes, positions, refs int
 }
 
+type nativeBatchOwner struct {
+	entries []nativeAXBatchEntry
+	release func(uintptr)
+	state   nativeBatchOwnerState
+	receipt nativeBatchReceipt
+}
+
+// Value copies share ownership. Only the issued ready result may close its
+// references; after minting, the pending ticket owns them instead.
+type nativeAXBatchResult struct{ owner *nativeBatchOwner }
+
 func (r *nativeAXBatchResult) close() {
-	if r == nil || r.release == nil {
+	if r == nil || r.owner == nil {
 		return
 	}
-	for i := len(r.entries) - 1; i >= 0; i-- {
-		if r.entries[i].raw != 0 {
-			r.release(r.entries[i].raw)
+	o := r.owner
+	r.owner = nil
+	if o.state != nativeBatchReady || o.receipt.lease == nil {
+		return
+	}
+	ticket, issued := o.receipt.lease.batchOwners[o]
+	if issued && ticket == nil {
+		o.releaseOwned()
+	}
+}
+
+// releaseOwned is used for local normalization failure and authenticated lease
+// cleanup. State changes precede releases so aliases cannot release twice.
+func (o *nativeBatchOwner) releaseOwned() {
+	if o == nil || o.state != nativeBatchReady && o.state != nativeBatchPending {
+		return
+	}
+	o.state = nativeBatchClosed
+	if o.receipt.lease != nil {
+		delete(o.receipt.lease.batchOwners, o)
+	}
+	entries, release := o.entries, o.release
+	o.entries, o.release = nil, nil
+	for i := len(entries) - 1; i >= 0; i-- {
+		raw := entries[i].raw
+		entries[i].raw = 0
+		if raw != 0 && release != nil {
+			release(raw)
 		}
 	}
-	r.entries = nil
-	r.release = nil
+}
+
+func (r nativeAXBatchResult) copyEntries(ctx context.Context) ([]nativeAXBatchEntry, error) {
+	if r.owner == nil || r.owner.state != nativeBatchReady {
+		return nil, ErrContextTreeUnavailable
+	}
+	return r.owner.copyEntries(ctx)
+}
+
+// Copies own storage but borrow raw references from their live owner. They do
+// not grant funding or transfer rights and cannot mutate canonical positions.
+func (o *nativeBatchOwner) copyEntries(ctx context.Context) (out []nativeAXBatchEntry, err error) {
+	if o == nil || o.receipt.lease == nil {
+		return nil, ErrContextTreeUnavailable
+	}
+	l := o.receipt.lease
+	defer func() {
+		if e := l.check(ctx); e != nil {
+			err = e
+		}
+		if err != nil {
+			out = nil
+		}
+	}()
+	if err = l.check(ctx); err != nil {
+		return
+	}
+	ticket, issued := l.batchOwners[o]
+	if !issued || o.state != nativeBatchReady && o.state != nativeBatchPending || o.state == nativeBatchReady && ticket != nil || o.state == nativeBatchPending && ticket == nil {
+		return nil, ErrContextTreeUnavailable
+	}
+	if err = l.spend(ctx, len(o.entries)+1); err != nil {
+		return
+	}
+	if err = l.reserve(ctx, &l.text, o.receipt.bytes, l.limits.maxTextBytes); err != nil {
+		return
+	}
+	out = append([]nativeAXBatchEntry(nil), o.entries...)
+	return
 }
 
 // nativeNormalizeBatch borrows a successful CopyMultiple result. Its caller
@@ -39,22 +124,29 @@ func (r *nativeAXBatchResult) close() {
 // used to admit and fund the query. This function performs no AX queries and
 // does not publish P, D, Q, facts, or transactions. Caller order is preserved.
 // Transient references and request work consume cumulative lease limits;
-// future ownership transfer must not reserve these references a second time.
+// future ownership transfer must not reserve these resources a second time.
 func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []string, array uintptr, cf *contextTitleFunctions, ax *nativeAXFunctions) (out nativeAXBatchResult, err error) {
 	defer func() {
 		if e := l.check(ctx); e != nil {
 			err = e
 		}
 		if err != nil {
-			out.close()
+			if out.owner != nil {
+				out.owner.releaseOwned()
+			}
+			out.owner = nil
 		}
 	}()
 	if err = l.check(ctx); err != nil {
 		return
 	}
+	if l.publicationBusy {
+		return out, ErrContextTreeUnavailable
+	}
 	if cf == nil || ax == nil || cf.typeID == nil || cf.arrayType == nil || cf.arrayCount == nil || cf.arrayValue == nil || ax.valueType == nil || ax.valueKind == nil || ax.valueError == nil || l.f.retain == nil || l.f.release == nil || array == 0 {
 		return out, ErrContextTreeUnavailable
 	}
+	receipt := l.batchOperation()
 	if err = l.names(ctx, requested); err != nil {
 		return
 	}
@@ -65,9 +157,20 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 		}
 		seen[key] = true
 	}
-	if err = l.spend(ctx, 1); err != nil {
+	if err = l.reserve(ctx, &l.entries, len(requested), l.limits.maxProducerEntries); err != nil {
 		return
 	}
+	if err = l.spend(ctx, len(requested)+1); err != nil {
+		return
+	}
+	o := &nativeBatchOwner{entries: make([]nativeAXBatchEntry, len(requested)), release: l.f.release, state: nativeBatchReady, receipt: receipt}
+	out.owner = o
+	for i, key := range requested {
+		o.entries[i] = nativeAXBatchEntry{key: key, index: i}
+		o.receipt.bytes += len(key)
+	}
+	o.receipt.keys, o.receipt.positions = len(requested), len(requested)
+	// The canonical request store is complete before any injected native call.
 	arrayType := cf.arrayType()
 	if err = l.check(ctx); err != nil {
 		return
@@ -85,11 +188,8 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 	}
 	// Native traps on short results. Rejecting longer arrays is our bounded
 	// input policy; it is not an assertion about the native long-array branch.
-	if count < 0 || count != len(requested) {
+	if count < 0 || count != len(o.entries) {
 		return out, ErrContextTreeUnavailable
-	}
-	if err = l.reserve(ctx, &l.entries, count, l.limits.maxProducerEntries); err != nil {
-		return
 	}
 	valueType := ax.valueType()
 	if err = l.check(ctx); err != nil {
@@ -98,9 +198,7 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 	if valueType == 0 {
 		return out, ErrContextTreeUnavailable
 	}
-	out.release = l.f.release
-	out.entries = make([]nativeAXBatchEntry, 0, count)
-	for i, key := range requested {
+	for i := range o.entries {
 		if err = l.spend(ctx, 1); err != nil {
 			return
 		}
@@ -111,7 +209,8 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 		if raw == 0 {
 			return out, ErrContextTreeUnavailable
 		}
-		entry := nativeAXBatchEntry{key: key, index: i, admitted: true}
+		entry := o.entries[i]
+		entry.admitted = true
 		kind := cf.typeID(raw)
 		if err = l.check(ctx); err != nil {
 			return
@@ -124,14 +223,14 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 			if err = l.check(ctx); err != nil {
 				return
 			}
-			if entry.valueKind == 5 { // kAXValueAXErrorType
+			if entry.valueKind == 5 {
 				entry.errorPresent = true
 				ok := ax.valueError(raw, 5, &entry.embeddedError)
 				if err = l.check(ctx); err != nil {
 					return
 				}
 				// Native ignores this Boolean after initializing error=0. We
-				// reject a failed extraction instead of inventing success.
+				// reject failed extraction instead of inventing success.
 				if ok == 0 {
 					return out, ErrContextTreeUnavailable
 				}
@@ -148,12 +247,16 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 			}
 			l.f.retain(raw)
 			entry.raw = raw
+			o.receipt.refs++
 		}
-		// Append before the cancellation guard so a late retain is released.
-		out.entries = append(out.entries, entry)
+		// Install before cancellation guard so a late retain is released.
+		o.entries[i] = entry
 		if err = l.check(ctx); err != nil {
 			return
 		}
+	}
+	if err = l.registerBatch(ctx, o); err != nil {
+		return
 	}
 	return
 }

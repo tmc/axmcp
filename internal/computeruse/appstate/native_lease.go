@@ -21,7 +21,11 @@ type nativeLease struct {
 	limits                                                      nativeLeaseLimits
 	f                                                           nativeLeaseFunctions
 	closed                                                      bool
-	producerBusy, callbackBusy                                  bool
+	producerBusy, callbackBusy, publicationBusy                 bool
+	batchOwners                                                 map[*nativeBatchOwner]*nativeBatchFunding
+	activeTransaction                                           *nativeLeaseTransaction
+	activeOrigin                                                uintptr
+	activeNonce                                                 uint64
 	origins, owned                                              []uintptr
 	buckets                                                     map[uintptr][]uintptr
 	refs, transactions, entries, keys, text, calls, occurrences int
@@ -55,8 +59,10 @@ type nativeLeaseCachedInput struct {
 
 // Every nonzero raw entry owns one reference, including when acquire returns an error.
 type nativeLeaseFreshResult struct {
-	p []string
-	d []nativeLeaseAttribute
+	p       []string
+	d       []nativeLeaseAttribute
+	funding *nativeBatchFunding
+	publish nativeLeasePublish
 }
 type nativeLeaseFreshAcquire func(context.Context, uintptr) (nativeLeaseFreshResult, error)
 type nativeLeaseTransaction struct {
@@ -115,6 +121,9 @@ func (l *nativeLease) authorizeAX(ctx context.Context) error {
 	if err := l.check(ctx); err != nil {
 		return err
 	}
+	if l.publicationBusy {
+		return ErrContextTreeUnavailable
+	}
 	return l.reserve(ctx, &l.calls, 1, l.limits.maxAXCalls)
 }
 func (l *nativeLease) rollback(start int) {
@@ -130,6 +139,7 @@ func (l *nativeLease) close() {
 	if l == nil || l.closed {
 		return
 	}
+	l.closeBatchOwners()
 	l.rollback(0)
 	l.closed = true
 	l.origins = nil
@@ -464,14 +474,18 @@ func (tx *nativeLeaseTransaction) producer(ctx context.Context, origin uintptr, 
 		return out, ErrContextTreeUnavailable
 	}
 	l.producerBusy = true
-	defer func() { l.producerBusy, l.callbackBusy = false, false }()
+	defer func() { l.producerBusy, l.callbackBusy, l.publicationBusy = false, false, false }()
 	start := len(l.owned)
 	fresh, published := false, false
+	var undo func()
 	defer func() {
 		if e := l.check(ctx); e != nil {
 			err = e
 		}
 		if err != nil {
+			if undo != nil {
+				undo()
+			}
 			if fresh {
 				l.rollback(start)
 			}
@@ -480,6 +494,8 @@ func (tx *nativeLeaseTransaction) producer(ctx context.Context, origin uintptr, 
 			}
 			out = nativeLeaseProducer{}
 		}
+		l.closeOperationBatches(tx, origin, l.activeNonce)
+		l.activeTransaction, l.activeOrigin = nil, 0
 	}()
 	ref, e := l.receiver(ctx, origin)
 	if e != nil {
@@ -498,26 +514,57 @@ func (tx *nativeLeaseTransaction) producer(ctx context.Context, origin uintptr, 
 		return
 	}
 	fresh = true
+	if l.activeNonce == ^uint64(0) {
+		return out, ErrCaptureResourceLimit
+	}
+	l.activeNonce++
+	l.activeTransaction, l.activeOrigin = tx, origin
 	l.callbackBusy = true
 	result, acquireErr := acquire(ctx, ref)
 	l.callbackBusy = false
 	if e = l.check(ctx); e != nil {
 		acquireErr = e
 	}
-	if acquireErr != nil {
+	releaseResult := func() {
 		for _, entry := range result.d {
 			if entry.raw != 0 {
 				l.f.release(entry.raw)
 			}
 		}
+	}
+	if acquireErr != nil {
+		releaseResult()
 		return out, acquireErr
 	}
-	snapshot, e := l.snapshot(ctx, result.p, result.d, nil, false, false, true)
+	if (result.funding == nil && result.publish != nil) || (result.funding != nil && (len(result.d) != 0 || result.publish == nil)) {
+		releaseResult()
+		return out, ErrContextTreeUnavailable
+	}
+	var snapshot nativeLeaseProducer
+	if result.funding != nil {
+		snapshot, e = tx.adoptBatch(ctx, result.funding, result.p)
+	} else {
+		snapshot, e = l.snapshot(ctx, result.p, result.d, nil, false, false, true)
+	}
 	if e != nil {
 		return out, e
 	}
 	if out, e = l.copyProducer(ctx, snapshot); e != nil {
 		return out, e
+	}
+	if result.publish != nil {
+		l.callbackBusy, l.publicationBusy = true, true
+		undo, e = result.publish(ctx, out)
+		l.callbackBusy, l.publicationBusy = false, false
+		if e != nil {
+			return out, e
+		}
+		if undo == nil {
+			return out, ErrContextTreeUnavailable
+		}
+		if e = l.check(ctx); e != nil {
+			return out, e
+		}
 	}
 	tx.memo[origin] = snapshot
 	published = true

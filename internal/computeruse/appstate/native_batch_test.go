@@ -12,6 +12,13 @@ import (
 	cf "github.com/tmc/apple/corefoundation"
 )
 
+func batchEntries(r nativeAXBatchResult) []nativeAXBatchEntry {
+	if r.owner == nil {
+		return nil
+	}
+	return r.owner.entries
+}
+
 func TestNativeBatchObjects(t *testing.T) {
 	ctx := context.Background()
 	l, lib := leaseTest(t, ctx)
@@ -61,10 +68,10 @@ func TestNativeBatchObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer out.close()
-	if len(out.entries) != len(requested) {
+	if len(batchEntries(out)) != len(requested) {
 		t.Fatal("positional length")
 	}
-	for i, e := range out.entries {
+	for i, e := range batchEntries(out) {
 		admitted := i != 5
 		if e.key != requested[i] || e.index != i || e.admitted != admitted || admitted && e.raw != refs[i] || !admitted && e.raw != 0 {
 			t.Fatalf("entry%d=%+v", i, e)
@@ -171,7 +178,7 @@ func TestNativeBatchAdmission(t *testing.T) {
 				l.close()
 			}
 			out, err := nativeNormalizeBatch(ctx, l, request, array, f, ax)
-			if err == nil || len(out.entries) != 0 || out.release != nil {
+			if err == nil || len(batchEntries(out)) != 0 || out.owner != nil {
 				t.Fatalf("out=%+v err=%v", out, err)
 			}
 			if len(*retained) != len(*released) {
@@ -245,7 +252,7 @@ func TestNativeBatchCancellation(t *testing.T) {
 				}
 			}
 			out, err := nativeNormalizeBatch(ctx, l, []string{"AXTitle", "AXValue"}, 50, f, ax)
-			if !errors.Is(err, context.Canceled) || len(out.entries) != 0 {
+			if !errors.Is(err, context.Canceled) || len(batchEntries(out)) != 0 {
 				t.Fatalf("out=%+v err=%v", out, err)
 			}
 			want := append([]uintptr(nil), (*retained)...)
@@ -264,7 +271,7 @@ func TestNativeBatchEmptyAndLeaseDeadline(t *testing.T) {
 	l, f, ax, retained, released := batchFake(t, ctx)
 	f.arrayCount = func(uintptr) int { return 0 }
 	out, err := nativeNormalizeBatch(ctx, l, nil, 50, f, ax)
-	if err != nil || len(out.entries) != 0 || len(*retained) != 0 || len(*released) != 0 {
+	if err != nil || len(batchEntries(out)) != 0 || len(*retained) != 0 || len(*released) != 0 {
 		t.Fatalf("empty out=%+v err=%v", out, err)
 	}
 	out.close()
@@ -272,7 +279,7 @@ func TestNativeBatchEmptyAndLeaseDeadline(t *testing.T) {
 	l, f, ax, _, _ = batchFake(t, leaseCtx)
 	cancel()
 	out, err = nativeNormalizeBatch(ctx, l, []string{"AXTitle", "AXValue"}, 50, f, ax)
-	if !errors.Is(err, context.Canceled) || len(out.entries) != 0 {
+	if !errors.Is(err, context.Canceled) || len(batchEntries(out)) != 0 {
 		t.Fatalf("lease cancellation out=%+v err=%v", out, err)
 	}
 }
@@ -292,7 +299,7 @@ func TestNativeBatchOtherAXValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, e := range out.entries {
+	for i, e := range batchEntries(out) {
 		if !e.admitted || e.raw != uintptr(10+i) || e.valueKind != 3 || e.errorPresent {
 			t.Fatalf("entry=%+v", e)
 		}
@@ -305,12 +312,136 @@ func TestNativeBatchOtherAXValue(t *testing.T) {
 
 func TestNativeBatchInvalidLease(t *testing.T) {
 	out, err := nativeNormalizeBatch(context.Background(), nil, nil, 0, nil, nil)
-	if !errors.Is(err, ErrContextTreeUnavailable) || out.entries != nil {
+	if !errors.Is(err, ErrContextTreeUnavailable) || batchEntries(out) != nil {
 		t.Fatalf("nil lease out=%+v err=%v", out, err)
 	}
 	l, f, ax, _, _ := batchFake(t, context.Background())
 	out, err = nativeNormalizeBatch(nil, l, nil, 50, f, ax)
-	if !errors.Is(err, ErrContextTreeUnavailable) || out.entries != nil {
+	if !errors.Is(err, ErrContextTreeUnavailable) || batchEntries(out) != nil {
 		t.Fatalf("nil context out=%+v err=%v", out, err)
+	}
+}
+
+func TestNativeBatchSharedReadyOwner(t *testing.T) {
+	for _, first := range []string{"original", "alias", "lease"} {
+		t.Run(first, func(t *testing.T) {
+			ctx := context.Background()
+			l, f, ax, retained, released := batchFake(t, ctx)
+			out, err := nativeNormalizeBatch(ctx, l, []string{"AXTitle", "AXValue"}, 50, f, ax)
+			if err != nil {
+				t.Fatal(err)
+			}
+			alias := out
+			owner := out.owner
+			if owner == nil || len(l.batchOwners) != 1 || owner.receipt.lease != l || owner.receipt.transaction != nil || owner.receipt.origin != 0 || owner.receipt.nonce != 0 {
+				t.Fatalf("receipt=%+v", owner)
+			}
+			switch first {
+			case "original":
+				out.close()
+			case "alias":
+				alias.close()
+			case "lease":
+				l.close()
+			}
+			out.close()
+			alias.close()
+			l.close()
+			if owner.state != nativeBatchClosed || len(l.batchOwners) != 0 || len(*retained) != 2 || len(*released) != 2 {
+				t.Fatalf("state=%v retained=%v released=%v", owner.state, *retained, *released)
+			}
+		})
+	}
+}
+
+func TestNativeBatchCanonicalRequestAndViews(t *testing.T) {
+	ctx := context.Background()
+	l, f, ax, _, released := batchFake(t, ctx)
+	requested := []string{"AXTitle", "AXValue"}
+	f.arrayType = func() uintptr { requested[0] = "mutated"; requested[1] = "also-mutated"; return 1 }
+	out, err := nativeNormalizeBatch(ctx, l, requested, 50, f, ax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.close()
+	owner := out.owner
+	if owner.receipt.keys != 2 || owner.receipt.positions != 2 || owner.receipt.refs != 2 || owner.receipt.bytes != len("AXTitleAXValue") {
+		t.Fatalf("receipt=%+v", owner.receipt)
+	}
+	beforeKeys, beforeEntries, beforeRefs, beforeText, beforeWork := l.keys, l.entries, l.refs, l.text, l.budget.work
+	view, err := out.copyEntries(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view[0].key != "AXTitle" || view[1].key != "AXValue" {
+		t.Fatalf("canonical=%v", view)
+	}
+	view[0].key = "forged"
+	view[0].raw = 99
+	view[1].admitted = false
+	if owner.entries[0].key != "AXTitle" || owner.entries[0].raw != 10 || !owner.entries[1].admitted {
+		t.Fatalf("canonical mutated=%v", owner.entries)
+	}
+	if l.keys != beforeKeys || l.entries != beforeEntries || l.refs != beforeRefs || l.text-beforeText != owner.receipt.bytes || l.budget.work-beforeWork != 3 {
+		t.Fatalf("view funding keys=%d entries=%d refs=%d text=%d work=%d", l.keys, l.entries, l.refs, l.text, l.budget.work)
+	}
+	l.limits.maxTextBytes = l.text
+	if bad, err := out.copyEntries(ctx); !errors.Is(err, ErrCaptureResourceLimit) || bad != nil {
+		t.Fatalf("view limit=%v,%v", bad, err)
+	}
+	if len(*released) != 0 {
+		t.Fatal("borrowed view released owner")
+	}
+}
+
+func TestNativeBatchPendingAliases(t *testing.T) {
+	ctx := context.Background()
+	l, f, ax, _, released := batchFake(t, ctx)
+	out, err := nativeNormalizeBatch(ctx, l, []string{"AXTitle", "AXValue"}, 50, f, ax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := out
+	spare := out
+	owner := out.owner
+	// This test isolates shared close state. FundBatch tests qualify the actual
+	// operation-authenticated ticket creation and transfer.
+	owner.state = nativeBatchPending
+	l.batchOwners[owner] = new(nativeBatchFunding)
+	out.close()
+	alias.close()
+	if len(*released) != 0 || owner.state != nativeBatchPending {
+		t.Fatal("result alias stole pending owner")
+	}
+	if view, err := spare.copyEntries(ctx); err == nil || view != nil {
+		t.Fatal("moved result exposed a view")
+	}
+	owner.releaseOwned()
+	owner.releaseOwned()
+	if len(*released) != 2 || owner.state != nativeBatchClosed || len(l.batchOwners) != 0 {
+		t.Fatalf("pending cleanup=%v", *released)
+	}
+}
+
+func TestNativeBatchForgedOwner(t *testing.T) {
+	l, _, _, _, released := batchFake(t, context.Background())
+	forged := nativeAXBatchResult{owner: &nativeBatchOwner{receipt: nativeBatchReceipt{lease: l}, state: nativeBatchReady, entries: []nativeAXBatchEntry{{raw: 77, admitted: true}}, release: l.f.release}}
+	if view, err := forged.copyEntries(context.Background()); err == nil || view != nil {
+		t.Fatal("unissued owner accepted")
+	}
+	forged.close()
+	if len(*released) != 0 {
+		t.Fatal("unissued owner stole reference")
+	}
+}
+
+func TestNativeBatchPublicationGuard(t *testing.T) {
+	ctx := context.Background()
+	l, f, ax, retained, released := batchFake(t, ctx)
+	l.publicationBusy = true
+	f.arrayType = func() uintptr { t.Fatal("publication invoked native callback"); return 1 }
+	out, err := nativeNormalizeBatch(ctx, l, []string{"AXTitle", "AXValue"}, 50, f, ax)
+	if !errors.Is(err, ErrContextTreeUnavailable) || out.owner != nil || l.keys != 0 || l.text != 0 || l.entries != 0 || l.refs != 0 || l.budget.work != 0 || len(*retained) != 0 || len(*released) != 0 || len(l.batchOwners) != 0 {
+		t.Fatalf("publication mutation out=%+v err=%v lease=%+v", out, err, l)
 	}
 }
