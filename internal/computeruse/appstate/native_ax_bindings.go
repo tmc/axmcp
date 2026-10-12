@@ -19,6 +19,10 @@ type nativeAXFunctions struct {
 	pid         func(uintptr, *int32) int32
 	settable    func(uintptr, uintptr, *uint8) int32
 	timeout     func(uintptr, float32) int32
+	multiple    func(uintptr, uintptr, uint32, *uintptr) int32
+	valueType   func() uintptr
+	valueKind   func(uintptr) uint32
+	valueError  func(uintptr, uint32, *int32) uint8
 }
 
 var loadNativeAXFunctions = sync.OnceValues(func() (*nativeAXFunctions, error) {
@@ -51,6 +55,10 @@ func openNativeAXFunctions(loader contextTitleLoader) (_ *nativeAXFunctions, err
 		{"AXUIElementGetPid", &f.pid},
 		{"AXUIElementIsAttributeSettable", &f.settable},
 		{"AXUIElementSetMessagingTimeout", &f.timeout},
+		{"AXUIElementCopyMultipleAttributeValues", &f.multiple},
+		{"AXValueGetTypeID", &f.valueType},
+		{"AXValueGetType", &f.valueKind},
+		{"AXValueGetValue", &f.valueError},
 	} {
 		if err := bindContextTitleFunction(loader, h, b.name, b.fn); err != nil {
 			return nil, err

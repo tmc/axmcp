@@ -17,13 +17,17 @@ var nativeAXSymbols = []string{
 	"AXUIElementGetAttributeValueCount", "AXUIElementCopyAttributeValues",
 	"AXUIElementGetTypeID", "AXUIElementGetPid",
 	"AXUIElementIsAttributeSettable", "AXUIElementSetMessagingTimeout",
+	"AXUIElementCopyMultipleAttributeValues", "AXValueGetTypeID", "AXValueGetType", "AXValueGetValue",
 }
 
 func TestNativeAXBindingsFailures(t *testing.T) {
 	for _, phase := range []string{"success", "open", "zero handle", "missing", "zero symbol", "register"} {
 		indices := []int{0}
 		if phase == "missing" || phase == "zero symbol" || phase == "register" {
-			indices = []int{0, 1, 2, 3, 4, 5, 6, 7}
+			indices = make([]int, len(nativeAXSymbols))
+			for i := range indices {
+				indices[i] = i
+			}
 		}
 		for _, index := range indices {
 			t.Run(fmt.Sprintf("%s/%d", phase, index), func(t *testing.T) {
@@ -81,7 +85,7 @@ func TestNativeAXBindingsFailures(t *testing.T) {
 					t.Fatalf("opens=%d", opens)
 				}
 				if phase == "success" {
-					if err != nil || f == nil || registrations != 8 || closes != 0 || !reflect.DeepEqual(symbols, nativeAXSymbols) {
+					if err != nil || f == nil || registrations != len(nativeAXSymbols) || closes != 0 || !reflect.DeepEqual(symbols, nativeAXSymbols) {
 						t.Fatalf("f=%v err=%v registered=%d closes=%d symbols=%v", f, err, registrations, closes, symbols)
 					}
 					return
@@ -185,6 +189,18 @@ func TestNativeAXBindingsABI(t *testing.T) {
 					record("timeout", uint64(ref), uint64(math.Float32bits(seconds)))
 					return -25211
 				},
+				func(ref, attrs uintptr, options uint32, out *uintptr) int32 {
+					record("multiple", uint64(ref), uint64(attrs), uint64(options))
+					*out = 84
+					return -25212
+				},
+				func() uintptr { record("valueType"); return 1<<36 + 11 },
+				func(ref uintptr) uint32 { record("valueKind", uint64(ref)); return 0x80000005 },
+				func(ref uintptr, kind uint32, out *int32) uint8 {
+					record("valueError", uint64(ref), uint64(kind))
+					*out = math.MinInt32
+					return 1
+				},
 			}
 			loader := contextTitleLoader{
 				open: func(string, int) (uintptr, error) { return 1, nil },
@@ -250,9 +266,23 @@ func TestNativeAXBindingsABI(t *testing.T) {
 					t.Fatalf("timeout status=%d", status)
 				}
 			}
-			wantNames := []string{"names", "value", "count", "values", "type", "pid", "settable", "timeout", "timeout", "timeout"}
+
+			if status := f.multiple(18, 25, 0x80000001, &out); status != -25212 || out != 84 {
+				t.Fatalf("multiple status=%d out=%d", status, out)
+			}
+			if v := f.valueType(); v != 1<<36+11 {
+				t.Fatalf("valueType=%d", v)
+			}
+			if v := f.valueKind(19); v != 0x80000005 {
+				t.Fatalf("valueKind=%d", v)
+			}
+			embedded := [3]int32{91, 0, 93}
+			if ok := f.valueError(20, 0x80000005, &embedded[1]); ok != 1 || embedded != [3]int32{91, math.MinInt32, 93} {
+				t.Fatalf("valueError ok=%d words=%v", ok, embedded)
+			}
+			wantNames := []string{"names", "value", "count", "values", "type", "pid", "settable", "timeout", "timeout", "timeout", "multiple", "valueType", "valueKind", "valueError"}
 			negativeIndex := -int64(1 << 33)
-			want := [][]uint64{{11}, {12, 21}, {13, 22}, {14, 23, uint64(negativeIndex), 1<<34 + 5}, nil, {15}, {16, 24}, {17, uint64(math.Float32bits(1.25))}, {17, uint64(math.Float32bits(1.0 / 128))}, {17, uint64(math.Float32bits(31))}}
+			want := [][]uint64{{11}, {12, 21}, {13, 22}, {14, 23, uint64(negativeIndex), 1<<34 + 5}, nil, {15}, {16, 24}, {17, uint64(math.Float32bits(1.25))}, {17, uint64(math.Float32bits(1.0 / 128))}, {17, uint64(math.Float32bits(31))}, {18, 25, 0x80000001}, nil, {19}, {20, 0x80000005}}
 			if !reflect.DeepEqual(calls, wantNames) || !reflect.DeepEqual(got, want) {
 				t.Fatalf("calls=%v args=%v want=%v", calls, got, want)
 			}
