@@ -176,7 +176,7 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text, sele
 		get := func(dict corefoundation.CFDictionaryRef, name string) uintptr {
 			key := corefoundation.CFStringCreateWithCString(0, name, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 			defer lib.Release(uintptr(key))
-			return uintptr(corefoundation.CFDictionaryGetValue(dict, unsafe.Pointer(uintptr(key))))
+			return uintptr(corefoundation.CFDictionaryGetValue(dict, cfPointer(uintptr(key))))
 		}
 		truth := func(v uintptr) bool {
 			return v != 0 && contextCFTypeID(v) == uintptr(corefoundation.CFBooleanGetTypeID()) && corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(v))
@@ -424,4 +424,10 @@ func webAttachmentFocus(ctx context.Context, ref uintptr, fields [4]string, read
 		return nil, err
 	}
 	return n, nil
+}
+
+// cfPointer converts a Core Foundation reference to the unsafe.Pointer form
+// that the generated bindings accept. The reference is not Go memory.
+func cfPointer(ref uintptr) unsafe.Pointer {
+	return *(*unsafe.Pointer)(unsafe.Pointer(&ref))
 }
