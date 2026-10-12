@@ -104,10 +104,9 @@ func nativeStage1(ctx context.Context, parent nativeItem, contextType byte, f na
 		return
 	}
 	out.focusable = focusable
-	out.description = nativeOptionalString{strings.Join(fields[0], "\n"), true}
-	out.value = nativeOptionalString{strings.Join(fields[1], "\n"), true}
-	out.title = nativeOptionalString{strings.Join(fields[2], "\n"), true}
-	out.row.Description, out.row.Value, out.row.Title = out.description.text, out.value.text, out.title.text
+	nativeSetDescription(&out, nativeOptionalString{strings.Join(fields[0], "\n"), true})
+	nativeSetValue(&out, nativeOptionalString{strings.Join(fields[1], "\n"), true})
+	nativeSetTitle(&out, nativeOptionalString{strings.Join(fields[2], "\n"), true})
 	out.children = nil
 	if err = nativeInspectItem(ctx, out, b.depth, b); err != nil {
 		return

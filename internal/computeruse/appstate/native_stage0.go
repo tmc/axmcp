@@ -3,6 +3,8 @@ package appstate
 import (
 	"context"
 	"slices"
+
+	"github.com/tmc/axmcp/internal/appshotlex"
 )
 
 // These snapshots are private, fully specified CURRENT working data. Origins
@@ -14,6 +16,7 @@ type nativeOptionalString struct {
 }
 
 type nativeItem struct {
+	lexical                              *appshotlex.NativeState
 	row                                  ContextNode
 	title, description, value            nativeOptionalString
 	focused, selected, disclosing        bool
@@ -160,8 +163,7 @@ func nativeStage0(ctx context.Context, parent nativeItem, contextType byte, f na
 			if e = b.spend(ctx, 1); e != nil {
 				return nativeItem{}, false, e
 			}
-			out.children[ti].title = scalar
-			out.children[ti].row.Title = scalar.text
+			nativeSetTitle(&out.children[ti], scalar)
 			out.children = slices.Delete(out.children, ci, ci+1)
 			modified = true
 			if e = nativeInspectItem(ctx, out, b.depth, b); e != nil {
@@ -288,6 +290,10 @@ type nativeTreeSize struct{ nodes, text int }
 
 func nativeCloneItem(ctx context.Context, n nativeItem, depth int, b *nativeStage0Budget) (nativeItem, error) {
 	size := nativeTreeSize{}
+	if _, err := nativeCopyItem(ctx, n, depth, b, &size, false); err != nil {
+		return nativeItem{}, err
+	}
+	size = nativeTreeSize{}
 	return nativeCopyItem(ctx, n, depth, b, &size, true)
 }
 
@@ -302,6 +308,12 @@ func nativeCloneForest(ctx context.Context, nodes []nativeItem, depth int, b *na
 		return nil, ErrCaptureResourceLimit
 	}
 	size := nativeTreeSize{}
+	for _, n := range nodes {
+		if _, err := nativeCopyItem(ctx, n, depth, b, &size, false); err != nil {
+			return nil, err
+		}
+	}
+	size = nativeTreeSize{}
 	var copied []nativeItem
 	if nodes != nil {
 		copied = make([]nativeItem, len(nodes))
@@ -330,8 +342,17 @@ func nativeCopyItem(ctx context.Context, n nativeItem, depth int, b *nativeStage
 		return nativeItem{}, ErrCaptureResourceLimit
 	}
 	size.nodes++
-	if !nativeOptionalValid(n.title) || !nativeOptionalValid(n.description) || !nativeOptionalValid(n.value) || n.row.Title != n.title.text || n.row.Description != n.description.text || n.row.Value != n.value.text {
+	if !nativeOptionalValid(n.title) || !nativeOptionalValid(n.description) || !nativeOptionalValid(n.value) {
 		return nativeItem{}, ErrContextTreeUnavailable
+	}
+	for _, pair := range [][2]string{{n.row.Title, n.title.text}, {n.row.Description, n.description.text}, {n.row.Value, n.value.text}} {
+		equal, err := nativeLexicalTextEqual(ctx, pair[0], pair[1], b)
+		if err != nil {
+			return nativeItem{}, err
+		}
+		if !equal {
+			return nativeItem{}, ErrContextTreeUnavailable
+		}
 	}
 	if copyData {
 		if err := b.reserve(ctx, &b.temporaryNodes, 1, b.limits.maxTemporaryNodes); err != nil {
@@ -343,6 +364,10 @@ func nativeCopyItem(ctx context.Context, n nativeItem, depth int, b *nativeStage
 		return nativeItem{}, err
 	}
 	n.row = row
+	n.lexical, err = nativeCopyLexicalState(ctx, n, b, size, copyData)
+	if err != nil {
+		return nativeItem{}, err
+	}
 	// Optional text equals its admitted row scalar and is counted once.
 	if err := nativeCountStrings(ctx, n.actions, b, size); err != nil {
 		return nativeItem{}, err
