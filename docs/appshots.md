@@ -6,11 +6,6 @@ image dimensions, geometry and hash. It does not authorize actions or replace an
 existing native observation or action token. Tree indices describe the attachment;
 they are not action indices.
 
-The [conformance ledger](appshots-conformance.md) separates tested permission
-gates from remaining qualification work. See the
-[review findings](appshots-validation.md#review-findings) for the reproduced
-post-serialization defect and its regression-backed repair.
-
 ## CLI
 
 ```sh
@@ -82,9 +77,7 @@ node limits and the final escaped byte limit can omit content or truncate the tr
 This is captured context, not a full document export.
 
 The implementation does not install a desktop composer, attachment animation or
-global shortcut. Those optional client capabilities are described separately in
-the [specification](appshots-spec.md). See [validation](appshots-validation.md)
-for native evidence and unqualified hardware cases.
+global shortcut.
 
 The `appshot` CLI runs the signed bundle through macgo's direct-execution mode,
 which forwards terminal streams and the capture command's exit status. It does
