@@ -19,8 +19,8 @@ func TestCapturePresentationRouting(t *testing.T) {
 			start := ProcessStart{Seconds: 1}
 			p := appstate.ContextPresentation{RawNodeCount: 7}
 			if !tt.empty {
-				p.Body = []appstate.ContextPresentationRow{{Node: appstate.ContextPresentationNode{Role: "AXButton", Title: "rendered-marker"}}}
-				p.Focus = []appstate.ContextPresentationRow{{Node: appstate.ContextPresentationNode{Role: "AXButton", Title: "independent-focus"}}}
+				p.Body = []appstate.ContextPresentationRow{presentationTestRow("rendered-marker", 0)}
+				p.Focus = []appstate.ContextPresentationRow{presentationTestRow("independent-focus", 0)}
 			}
 			checks := 0
 			f := captureFunctions{

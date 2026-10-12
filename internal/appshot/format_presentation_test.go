@@ -4,12 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tmc/axmcp/internal/appshotlex"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
 )
 
 func presentationTestRow(text string, depth int) appstate.ContextPresentationRow {
-	return appstate.ContextPresentationRow{Node: appstate.ContextPresentationNode{Role: "AXStaticText", Value: text}, Depth: depth}
+	return appstate.ContextPresentationRow{Node: &appshotlex.NativeNode{State: appshotlex.NativeState{Context: 2, Kind: 10, RoleDescription: appshotlex.Text{Value: "text", Present: true}, Value: appshotlex.Text{Value: text, Present: true}}, Payload: []appshotlex.PayloadFact{{Kind: appshotlex.Value, Text: text, FirstEqual: 0, SortClass: true}}}, Depth: depth}
 }
 
 func TestPresentationFooter(t *testing.T) {
@@ -85,5 +86,26 @@ func TestPresentationTextBoundary(t *testing.T) {
 	got, info, err = formatPresentation(app, computeruse.WindowInfo{}, nil, p, o, "")
 	if err != nil || !info.Truncated || info.Limit != "max_text_bytes" || strings.Contains(got, "text child") || !strings.Contains(got, "focused UI element is text focus") || len(got) > o.MaxTextBytes {
 		t.Fatalf("below boundary = %q, %+v, %v", got, info, err)
+	}
+}
+
+func TestPresentationUncopiedInputBounds(t *testing.T) {
+	p := appstate.ContextPresentation{RawNodeCount: 1, Body: []appstate.ContextPresentationRow{{}}}
+	if _, _, err := formatPresentation(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, p, Options{MaxNodes: 10, MaxTextBytes: 4096}, ""); ErrorCode(err) != "tree_unavailable" {
+		t.Fatal(err)
+	}
+	row := presentationTestRow("x", 0)
+	row.Node.State.SecondaryActions = make([]string, 4097)
+	p.Body = []appstate.ContextPresentationRow{row}
+	if _, _, err := formatPresentation(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, p, Options{MaxNodes: 10, MaxTextBytes: 4096}, ""); ErrorCode(err) != "resource_limit" {
+		t.Fatal(err)
+	}
+	row = presentationTestRow("x", 0)
+	row.Node.State.Identifier = appshotlex.Text{Value: "visible-id", Present: true}
+	row.Node.Payload = append(row.Node.Payload, appshotlex.PayloadFact{Kind: appshotlex.Identifier, Text: "visible-id", FirstEqual: 1, SortClass: true})
+	p.Body = []appstate.ContextPresentationRow{row}
+	got, _, err := formatPresentation(computeruse.AppInfo{}, computeruse.WindowInfo{}, nil, p, Options{MaxNodes: 10, MaxTextBytes: 4096}, "")
+	if err != nil || !strings.Contains(got, "ID: visible-id") {
+		t.Fatal(got, err)
 	}
 }

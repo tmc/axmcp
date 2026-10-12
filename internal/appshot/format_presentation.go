@@ -4,19 +4,15 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/tmc/axmcp/internal/appshotlex"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
 )
 
-// presentationNode deliberately copies lexical fields, never capture identity.
-func presentationNode(n appstate.ContextPresentationNode) Node {
-	return Node{ElementNode: computeruse.ElementNode{Role: n.Role, Title: n.Title, Description: n.Description, Value: n.Value, Settable: n.Settable}, Subrole: n.Subrole, RoleDescription: n.RoleDescription, RoleDescriptionPresent: n.RoleDescriptionPresent, Help: n.Help, ValueDescription: n.ValueDescription, Placeholder: n.Placeholder, URL: n.URL, SecureValue: n.SecureValue, FloatValue: n.FloatValue, ValueType: n.ValueType, WebDocument: n.WebDocument}
-}
-
 // presentationLine uses the qualified selected-type-2 options: no element ID,
 // detail text enabled. Render admission and depth are supplied by the adapter.
 func presentationLine(row appstate.ContextPresentationRow) string {
-	text := nativeRow(presentationNode(row.Node))
+	text, _ := appshotlex.Row(*row.Node) // validated before any formatting
 	if row.DetailText.Present {
 		text += " " + row.DetailText.Text
 	}
@@ -54,22 +50,40 @@ func formatPresentation(app computeruse.AppInfo, window computeruse.WindowInfo, 
 	}
 	// Admission limits belong to capture. Output limits are a separate policy;
 	// retain complete focus data even when fewer body rows fit.
+	remainingInput := o.MaxTextBytes - len(p.SelectedText.Text)
+	for _, rows := range [][]appstate.ContextPresentationRow{p.Body, p.Focus} {
+		for _, row := range rows {
+			size, err := appstate.PresentationNodeTextBytes(row.Node, remainingInput)
+			if err != nil {
+				code := "tree_unavailable"
+				if errors.Is(err, appstate.ErrCaptureResourceLimit) {
+					code = "resource_limit"
+				}
+				return "", TreeInfo{}, NewError(code, err)
+			}
+			if len(row.DetailText.Text) > remainingInput-size {
+				return "", TreeInfo{}, NewError("resource_limit", errors.New("presentation input exceeds text budget"))
+			}
+			remainingInput -= size + len(row.DetailText.Text)
+		}
+	}
 	for _, rows := range [][]appstate.ContextPresentationRow{p.Body, p.Focus} {
 		previous := -1
 		for _, row := range rows {
-			n := row.Node
-			for _, text := range []string{n.Role, n.Subrole, n.RoleDescription, n.Title, n.Description, n.Help, n.Value, n.ValueDescription, n.Placeholder, n.URL, row.DetailText.Text} {
-				if len(text) > o.MaxTextBytes {
-					return "", TreeInfo{}, NewError("resource_limit", errors.New("presentation row exceeds text budget"))
+			if err := appstate.ValidatePresentationNode(row.Node, o.MaxTextBytes); err != nil {
+				code := "tree_unavailable"
+				if errors.Is(err, appstate.ErrCaptureResourceLimit) {
+					code = "resource_limit"
 				}
+				return "", TreeInfo{}, NewError(code, err)
+			}
+			if len(row.DetailText.Text) > o.MaxTextBytes {
+				return "", TreeInfo{}, NewError("resource_limit", errors.New("presentation detail exceeds text budget"))
 			}
 			if row.Depth < 0 || row.Depth > previous+1 || row.Depth >= 10000 || !row.DetailText.Present && row.DetailText.Text != "" || !row.RawPosition.Present && row.RawPosition.Value != 0 || row.RawPosition.Present && row.RawPosition.Value < 0 || !row.RenderElementID.Present && row.RenderElementID.Value != 0 || row.RenderElementID.Present && row.RenderElementID.Value < 0 {
 				return "", TreeInfo{}, NewError("tree_unavailable", errors.New("invalid presentation row"))
 			}
 			previous = row.Depth
-			if err := validateValueType(row.Node.ValueType, o.MaxTextBytes); err != nil {
-				return "", TreeInfo{}, err
-			}
 		}
 	}
 	if !p.SelectedText.Present && p.SelectedText.Text != "" {

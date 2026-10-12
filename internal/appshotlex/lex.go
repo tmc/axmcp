@@ -94,8 +94,14 @@ func Candidates(s NativeState, excluded bool) ([]PayloadFact, error) {
 		return nil, err
 	}
 	var out []PayloadFact
+	allocate := func() {
+		if out == nil {
+			out = make([]PayloadFact, 0, 11)
+		}
+	}
 	add := func(k PayloadKind, t Text) {
 		if t.Present && t.Value != "" {
+			allocate()
 			out = append(out, PayloadFact{Kind: k, Text: t.Value, FirstEqual: len(out)})
 		}
 	}
@@ -117,6 +123,7 @@ func Candidates(s NativeState, excluded bool) ([]PayloadFact, error) {
 		add(Identifier, s.Identifier)
 	}
 	if len(s.SecondaryActions) > 0 {
+		allocate()
 		out = append(out, PayloadFact{Kind: SecondaryActions, Text: strings.Join(s.SecondaryActions, ", "), FirstEqual: len(out)})
 	}
 	return out, nil
