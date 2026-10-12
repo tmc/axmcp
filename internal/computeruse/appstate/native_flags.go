@@ -23,13 +23,14 @@ type nativeFlagsEvidence struct {
 // of the callback inputs. It must attest actual batch/cached normalization; a
 // successful callback or scalar AX status is not that attestation.
 type nativeFlagsMapper struct {
-	context  *nativeContextAdapter
-	tx       *nativeLeaseTransaction
-	policy   nativeContextPolicy
-	unsigned *contextUnsignedFunctions
-	ax       *nativeAXFunctions
-	evidence func(context.Context, uintptr) (nativeFlagsEvidence, error)
-	work     contextPruneWork
+	context     *nativeContextAdapter
+	tx          *nativeLeaseTransaction
+	policy      nativeContextPolicy
+	unsigned    *contextUnsignedFunctions
+	placeholder *contextPlaceholderFunctions
+	ax          *nativeAXFunctions
+	evidence    func(context.Context, uintptr) (nativeFlagsEvidence, error)
+	work        contextPruneWork
 }
 
 func newNativeFlagsMapper(a *nativeContextAdapter, tx *nativeLeaseTransaction, policy nativeContextPolicy, evidence func(context.Context, uintptr) (nativeFlagsEvidence, error)) (*nativeFlagsMapper, error) {
@@ -47,8 +48,13 @@ func newNativeFlagsMapper(a *nativeContextAdapter, tx *nativeLeaseTransaction, p
 	if err != nil {
 		return nil, err
 	}
-	return &nativeFlagsMapper{context: a, tx: tx, policy: policy, unsigned: u, ax: ax, evidence: evidence,
-		work: contextPruneWork{spendHook: a.lease.spend, callHook: a.lease.authorizeAX}}, nil
+	m := &nativeFlagsMapper{context: a, tx: tx, policy: policy, unsigned: u, ax: ax, evidence: evidence,
+		work: contextPruneWork{spendHook: a.lease.spend, callHook: a.lease.authorizeAX}}
+	m.placeholder, err = newContextPlaceholderFunctions(a.lease.ctx, a.functions.scalar, ax, m.work.spend)
+	if err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
 func (m *nativeFlagsMapper) sameProducer(ctx context.Context, p, q nativeLeaseProducer) (bool, error) {
@@ -195,7 +201,7 @@ func (m *nativeFlagsMapper) flags(ctx context.Context, origin, ref uintptr, p na
 			if err = m.work.spend(ctx, 1); err != nil {
 				return
 			}
-			b.value, e = m.context.functions.scalar.boolean(ctx, d.raw)
+			b.value, e = m.cachedBool(ctx, d.raw)
 			if e != nil {
 				return flags, false, e
 			}
@@ -211,7 +217,7 @@ func (m *nativeFlagsMapper) flags(ctx context.Context, origin, ref uintptr, p na
 			if err = m.work.spend(ctx, 1); err != nil {
 				return
 			}
-			s.traits.value, e = m.unsigned.unsigned(ctx, d.raw)
+			s.traits.value, _, e = m.consumerUnsigned(ctx, d.raw, false)
 			if e != nil {
 				return flags, false, e
 			}
@@ -316,12 +322,56 @@ func (m *nativeFlagsMapper) traits(ctx context.Context, ref uintptr) (contextOpt
 	if err = m.work.spend(ctx, 1); err != nil {
 		return contextOptionalUnsigned{}, err
 	}
-	value, err := m.unsigned.unsigned(ctx, raw)
+	value, sourceThrow, err := m.consumerUnsigned(ctx, raw, true)
 	if err != nil {
 		return contextOptionalUnsigned{}, err
 	}
-	if value.status != scalarObserved {
-		return contextOptionalUnsigned{}, ErrContextTreeUnavailable
+	if sourceThrow {
+		value = contextOptionalUnsigned{status: scalarObserved}
 	}
 	return value, m.context.check(ctx)
+}
+
+func (m *nativeFlagsMapper) cachedBool(ctx context.Context, raw uintptr) (contextOptionalBool, error) {
+	if raw == 0 {
+		return contextOptionalBool{}, ErrContextTreeUnavailable
+	}
+	placeholder, err := m.placeholder.classify(ctx, raw, m.work.spend)
+	if err != nil {
+		return contextOptionalBool{}, err
+	}
+	if placeholder.kind == contextPlaceholderNull || placeholder.kind == contextPlaceholderAXError {
+		return contextOptionalBool{status: scalarObserved}, m.context.check(ctx)
+	}
+	value, err := m.context.functions.scalar.boolean(ctx, raw)
+	if err != nil {
+		return contextOptionalBool{}, err
+	}
+	if value.status != scalarObserved {
+		return contextOptionalBool{}, ErrContextTreeUnavailable
+	}
+	return value, m.context.check(ctx)
+}
+
+// consumerUnsigned preserves flag1's conversion throw until the Traits reader
+// catches it. The borrowed object stays owned by the producer or copy caller.
+func (m *nativeFlagsMapper) consumerUnsigned(ctx context.Context, raw uintptr, live bool) (contextOptionalUnsigned, bool, error) {
+	if raw == 0 {
+		return contextOptionalUnsigned{}, false, ErrContextTreeUnavailable
+	}
+	placeholder, err := m.placeholder.classify(ctx, raw, m.work.spend)
+	if err != nil {
+		return contextOptionalUnsigned{}, false, err
+	}
+	if placeholder.kind == contextPlaceholderNull || placeholder.kind == contextPlaceholderAXError {
+		return contextOptionalUnsigned{status: scalarObserved}, placeholder.sourceThrow(live), m.context.check(ctx)
+	}
+	value, err := m.unsigned.unsigned(ctx, raw)
+	if err != nil {
+		return contextOptionalUnsigned{}, false, err
+	}
+	if value.status != scalarObserved {
+		return contextOptionalUnsigned{}, false, ErrContextTreeUnavailable
+	}
+	return value, live && !value.present, m.context.check(ctx)
 }

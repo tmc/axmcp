@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ebitengine/purego"
+	cf "github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/foundation"
 )
 
@@ -373,5 +374,172 @@ func TestNativeFlagsOriginsShareBudget(t *testing.T) {
 	flags, value, err := m.flags(m.context.lease.ctx, otherOrigin, otherRef, p, f)
 	if err == nil || flags != (contextPruneFlags{}) || value || setters != 1 || queries != 1 || m.context.lease.calls != 3 {
 		t.Fatalf("second=%+v value=%v err=%v operations=%d/%d calls=%d", flags, value, err, setters, queries, m.context.lease.calls)
+	}
+}
+
+func nativeFlagsPlaceholders(t *testing.T) []struct {
+	name  string
+	raw   uintptr
+	throw bool
+} {
+	t.Helper()
+	return []struct {
+		name  string
+		raw   uintptr
+		throw bool
+	}{
+		{"null", uintptr(cf.KCFNull), true},
+		{"error zero", placeholderError(t, 0), true},
+		{"no value", placeholderError(t, -25212), false},
+		{"unsupported", placeholderError(t, -25205), true},
+	}
+}
+
+func TestNativeFlagsCachedPlaceholders(t *testing.T) {
+	for _, tt := range nativeFlagsPlaceholders(t) {
+		t.Run(tt.name, func(t *testing.T) {
+			d := []nativeLeaseAttribute{{key: "AXTraits", raw: nativeFlagsNumber(t, 8)}}
+			for _, key := range []string{"AXSelected", "AXFocused", "AXDisclosing", "AXEnabled"} {
+				d = append(d, nativeLeaseAttribute{key: key, raw: tt.raw})
+			}
+			m, o, r, p, f := nativeFlagsTest(t, d, nil)
+			before := leaseRetains(tt.raw)
+			flags, value, err := m.flags(m.context.lease.ctx, o, r, p, f)
+			if err != nil || !flags.qualified || flags.selected || flags.focused || flags.disclosing || value || m.context.lease.calls != 0 {
+				t.Fatalf("flags=%+v value=%v err=%v calls=%d", flags, value, err, m.context.lease.calls)
+			}
+			boolean, err := m.cachedBool(m.context.lease.ctx, tt.raw)
+			enabled, defaultErr := contextPruneCachedBool(contextPruneBool{keyPresent: true, value: boolean}, true)
+			if err != nil || defaultErr != nil || !enabled || boolean.status != scalarObserved || boolean.present {
+				t.Fatalf("bool=%+v enabled=%v err=%v/%v", boolean, enabled, err, defaultErr)
+			}
+			if leaseRetains(tt.raw) != before {
+				t.Fatal("borrowed placeholder released/retained")
+			}
+		})
+	}
+}
+
+func TestNativeFlagsPlaceholderTraitsFallback(t *testing.T) {
+	for _, tt := range nativeFlagsPlaceholders(t) {
+		t.Run(tt.name, func(t *testing.T) {
+			m, o, r, p, f := nativeFlagsTest(t, []nativeLeaseAttribute{{key: "AXTraits", raw: tt.raw}}, []string{"AXTraits"})
+			raw := nativeFlagsNumber(t, 8)
+			queries := 0
+			m.context.axReads.timeout = func(uintptr, float32) int32 { return 0 }
+			m.ax.value = func(_ uintptr, _ uintptr, out *uintptr) int32 {
+				queries++
+				*out = m.context.functions.retain(raw)
+				return 0
+			}
+			flags, _, err := m.flags(m.context.lease.ctx, o, r, p, f)
+			if err != nil || !flags.selected || queries != 1 || m.context.lease.calls != 2 {
+				t.Fatalf("flags=%+v err=%v queries=%d calls=%d", flags, err, queries, m.context.lease.calls)
+			}
+		})
+	}
+}
+
+func TestNativeFlagsLivePlaceholderOutcomes(t *testing.T) {
+	for _, tt := range nativeFlagsPlaceholders(t) {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _, r, _, _ := nativeFlagsTest(t, nil, nil)
+			ctx := m.context.lease.ctx
+			before := leaseRetains(tt.raw)
+			for _, live := range []bool{false, true} {
+				value, throw, err := m.consumerUnsigned(ctx, tt.raw, live)
+				if err != nil || value.status != scalarObserved || value.present || value.value != 0 || throw != (live && tt.throw) {
+					t.Fatalf("live=%v value=%+v throw=%v want=%v err=%v", live, value, throw, live && tt.throw, err)
+				}
+			}
+			m.context.axReads.timeout = func(uintptr, float32) int32 { return 0 }
+			m.ax.value = func(_ uintptr, _ uintptr, out *uintptr) int32 { *out = m.context.functions.retain(tt.raw); return 0 }
+			if err := m.work.call(ctx); err != nil {
+				t.Fatal(err)
+			}
+			value, err := m.traits(ctx, r)
+			if err != nil || value.status != scalarObserved || value.present || m.context.lease.calls != 2 {
+				t.Fatalf("caught=%+v err=%v calls=%d", value, err, m.context.lease.calls)
+			}
+			if leaseRetains(tt.raw) != before {
+				t.Fatal("live copy leaked")
+			}
+		})
+	}
+}
+
+func TestNativeFlagsPlaceholderMalformedAndBudget(t *testing.T) {
+	raw := placeholderError(t, -25212)
+	m, _, _, _, _ := nativeFlagsTest(t, nil, nil)
+	ax := *m.placeholder.ax
+	ax.valueError = func(uintptr, uint32, *int32) uint8 { return 0 }
+	placeholder := *m.placeholder
+	placeholder.ax = &ax
+	m.placeholder = &placeholder
+	value, throw, err := m.consumerUnsigned(m.context.lease.ctx, raw, true)
+	if err == nil || value.present || throw {
+		t.Fatalf("malformed=%+v throw=%v err=%v", value, throw, err)
+	}
+	for stop := 1; stop <= 4; stop++ {
+		t.Run(fmt.Sprint(stop), func(t *testing.T) {
+			m, o, r, p, f := nativeFlagsTest(t, []nativeLeaseAttribute{{key: "AXSelected", raw: raw}}, nil)
+			original := m.work.spendHook
+			steps := 0
+			// Target the classifier's own step charges, independently of earlier scans.
+			ph := *m.placeholder
+			scalar := *ph.scalar
+			originalType := scalar.typeID
+			scalar.typeID = func(ref uintptr) uintptr { steps++; return originalType(ref) }
+			ph.scalar = &scalar
+			m.placeholder = &ph
+			m.work.spendHook = func(ctx context.Context, n int) error {
+				if steps > 0 {
+					steps++
+					if steps >= stop+1 {
+						return ErrCaptureResourceLimit
+					}
+				}
+				return original(ctx, n)
+			}
+			flags, value, err := m.flags(m.context.lease.ctx, o, r, p, f)
+			if err == nil || flags != (contextPruneFlags{}) || value || m.context.lease.calls != 0 {
+				t.Fatalf("budget flags=%+v value=%v err=%v calls=%d", flags, value, err, m.context.lease.calls)
+			}
+		})
+	}
+}
+
+func TestNativeFlagsPlaceholderCancellation(t *testing.T) {
+	raw := placeholderError(t, -25212)
+	m, o, r, p, f := nativeFlagsTest(t, []nativeLeaseAttribute{{key: "AXSelected", raw: raw}}, nil)
+	ctx, cancel := context.WithCancel(m.context.lease.ctx)
+	defer cancel()
+	ax := *m.placeholder.ax
+	original := ax.valueError
+	ax.valueError = func(ref uintptr, kind uint32, out *int32) uint8 {
+		result := original(ref, kind, out)
+		cancel()
+		return result
+	}
+	ph := *m.placeholder
+	ph.ax = &ax
+	m.placeholder = &ph
+	flags, value, err := m.flags(ctx, o, r, p, f)
+	if !errors.Is(err, context.Canceled) || flags != (contextPruneFlags{}) || value || m.context.lease.calls != 0 {
+		t.Fatalf("flags=%+v value=%v err=%v calls=%d", flags, value, err, m.context.lease.calls)
+	}
+}
+
+func TestNativeFlagsPlaceholderFunding(t *testing.T) {
+	m, _, _, _, _ := nativeFlagsTest(t, nil, nil)
+	before := m.context.lease.budget.work
+	value, err := m.cachedBool(m.context.lease.ctx, uintptr(cf.KCFNull))
+	if err != nil || value.status != scalarObserved || value.present || m.context.lease.budget.work <= before {
+		t.Fatalf("value=%+v err=%v work=%d/%d", value, err, before, m.context.lease.budget.work)
+	}
+	m.context.lease.budget.limits.maxWork = m.context.lease.budget.work
+	next, err := newNativeFlagsMapper(m.context, m.tx, m.policy, m.evidence)
+	if !errors.Is(err, ErrCaptureResourceLimit) || next != nil || m.context.lease.calls != 0 {
+		t.Fatalf("unfunded initialization mapper=%v err=%v calls=%d", next, err, m.context.lease.calls)
 	}
 }

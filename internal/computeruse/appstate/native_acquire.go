@@ -298,7 +298,11 @@ func (a *nativeAcquire) add(ctx context.Context, origin uintptr, depth int, visi
 			return item, false, ErrContextTreeUnavailable
 		}
 	}
-	flagsFacts, err := a.copyFacts(ctx, facts)
+	observations, ok := a.facts[origin]
+	if !ok {
+		return item, false, ErrContextTreeUnavailable
+	}
+	flagsFacts, err := a.copyFacts(ctx, observations)
 	if err != nil {
 		return item, false, err
 	}
