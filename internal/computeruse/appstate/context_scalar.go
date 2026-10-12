@@ -52,7 +52,25 @@ func captureContextValue(ctx context.Context, ref uintptr, role, subrole string,
 	if err := ctx.Err(); err != nil {
 		return contextScalar{}, err
 	}
-	if status == contextAXNoValue || status == contextAXAttributeUnsupported || status == 0 && value == 0 {
+	return decodeContextValue(ctx, ref, value, int32(status), role, subrole, lib)
+}
+
+// decodeContextValue borrows the copied object. Only the existing date-specific
+// ordinary AXDateTimeComponents query may perform AX work; the caller owns its deadline.
+func decodeContextValue(ctx context.Context, ref, value uintptr, status int32, role, subrole string, lib *cfhandle.Library) (contextScalar, error) {
+	return decodeContextValueWithDateCopy(ctx, ref, value, status, role, subrole, lib, nil)
+}
+
+func decodeContextValueWithDateCopy(ctx context.Context, ref, value uintptr, status int32, role, subrole string, lib *cfhandle.Library, dateCopy contextDateComponentsCopy) (scalar contextScalar, err error) {
+	defer func() {
+		if e := ctx.Err(); e != nil {
+			scalar, err = contextScalar{}, e
+		}
+	}()
+	if err := ctx.Err(); err != nil {
+		return contextScalar{}, err
+	}
+	if status == int32(contextAXNoValue) || status == int32(contextAXAttributeUnsupported) || status == 0 && value == 0 {
 		return contextScalar{valueType: computeruse.ValueType{Known: true}, observation: contextScalarObservation{payload: contextOptionalPayload{status: scalarObserved}, boolean: contextOptionalBool{status: scalarObserved}}}, nil
 	}
 	if status != 0 {
@@ -117,7 +135,7 @@ func captureContextValue(ctx context.Context, ref uintptr, role, subrole string,
 		}
 		if isDate {
 			var datePayload contextOptionalPayload
-			datePayload, err = captureContextDateObservation(ctx, ref, value, lib)
+			datePayload, err = captureContextDateObservationWithCopy(ctx, ref, value, lib, dateCopy)
 			scalar.text = datePayload.text
 			scalar.observation.payload = datePayload
 			if err != nil {

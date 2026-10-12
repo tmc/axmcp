@@ -17,7 +17,20 @@ func captureContextDate(ctx context.Context, ref, value uintptr, lib *cfhandle.L
 	p, err := captureContextDateObservation(ctx, ref, value, lib)
 	return p.text, err
 }
-func captureContextDateObservation(ctx context.Context, ref, value uintptr, lib *cfhandle.Library) (payload contextOptionalPayload, err error) {
+
+// contextDateComponentsCopy transfers every nonzero copied output, even on error.
+// It reads ordinary AXDateTimeComponents, never AXValue.
+type contextDateComponentsCopy func(context.Context, uintptr) (uintptr, int32, error)
+
+func captureContextDateObservation(ctx context.Context, ref, value uintptr, lib *cfhandle.Library) (contextOptionalPayload, error) {
+	return captureContextDateObservationWithCopy(ctx, ref, value, lib, nil)
+}
+
+func captureContextDateObservationWithCopy(ctx context.Context, ref, value uintptr, lib *cfhandle.Library, copy contextDateComponentsCopy) (payload contextOptionalPayload, err error) {
+	return captureContextDateObservationWithStatus(ctx, ref, value, lib, copy, func(status int32) bool { return status == 0 })
+}
+
+func captureContextDateObservationWithStatus(ctx context.Context, ref, value uintptr, lib *cfhandle.Library, copy contextDateComponentsCopy, accepted func(int32) bool) (payload contextOptionalPayload, err error) {
 	defer func() {
 		if e := ctx.Err(); e != nil {
 			payload, err = contextOptionalPayload{}, e
@@ -33,32 +46,43 @@ func captureContextDateObservation(ctx context.Context, ref, value uintptr, lib 
 	if err := ctx.Err(); err != nil {
 		return contextOptionalPayload{status: scalarUnavailable}, err
 	}
-	policy := 2
-	key := corefoundation.CFStringCreateWithCString(0, "AXDateTimeComponents", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
-	if key != 0 {
-		defer lib.Release(uintptr(key))
-		if err := ctx.Err(); err != nil {
-			return contextOptionalPayload{status: scalarUnavailable}, err
-		}
-		var components uintptr
-		status := contextDateCopy(ref, uintptr(key), &components)
-		defer lib.Release(components)
-		if err := ctx.Err(); err != nil {
-			return contextOptionalPayload{status: scalarUnavailable}, err
-		}
-		if status == 0 && components != 0 {
-			integer, present, e := f.components(ctx, components)
-			if e != nil {
-				return contextOptionalPayload{status: scalarUnavailable}, e
+
+	if copy == nil {
+		copy = func(ctx context.Context, ref uintptr) (components uintptr, status int32, err error) {
+			key := corefoundation.CFStringCreateWithCString(0, "AXDateTimeComponents", corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
+			defer lib.Release(uintptr(key))
+			if key == 0 {
+				return 0, int32(contextAXNoValue), nil
 			}
-			if present {
-				if integer < 0 {
-					return contextOptionalPayload{status: scalarUnavailable}, ErrContextTreeUnavailable
-				}
-				policy = contextDatePolicy(integer)
+			if err = ctx.Err(); err != nil {
+				return
 			}
+			status = int32(contextDateCopy(ref, uintptr(key), &components))
+			return
 		}
 	}
+	policy := 2
+	components, status, e := copy(ctx, ref)
+	defer lib.Release(components)
+	if err := ctx.Err(); err != nil {
+		return contextOptionalPayload{status: scalarUnavailable}, err
+	}
+	if e != nil {
+		return contextOptionalPayload{status: scalarUnavailable}, e
+	}
+	if accepted(status) && components != 0 {
+		integer, present, e := f.components(ctx, components)
+		if e != nil {
+			return contextOptionalPayload{status: scalarUnavailable}, e
+		}
+		if present {
+			if integer < 0 {
+				return contextOptionalPayload{status: scalarUnavailable}, ErrContextTreeUnavailable
+			}
+			policy = contextDatePolicy(integer)
+		}
+	}
+
 	return f.formatObservation(ctx, value, policy)
 }
 

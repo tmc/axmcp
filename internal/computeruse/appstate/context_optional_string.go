@@ -54,7 +54,24 @@ func readContextOptionalString(ctx context.Context, ref uintptr, name string, li
 	if err = ctx.Err(); err != nil {
 		return
 	}
-	if status == contextAXNoValue || status == contextAXAttributeUnsupported || status == 0 && value == 0 {
+	return decodeContextOptionalString(ctx, value, int32(status))
+}
+
+// decodeContextOptionalString borrows value; it neither copies nor releases it.
+func decodeContextOptionalString(ctx context.Context, value uintptr, status int32) (result contextStringRead, err error) {
+	if ctx == nil {
+		return result, ErrContextTreeUnavailable
+	}
+	defer func() {
+		if e := ctx.Err(); e != nil {
+			result, err = contextStringRead{}, e
+		}
+	}()
+	if err = ctx.Err(); err != nil {
+		return
+	}
+	result.observation.status = scalarUnavailable
+	if status == int32(contextAXNoValue) || status == int32(contextAXAttributeUnsupported) || status == 0 && value == 0 {
 		result.observation.status = scalarObserved
 		return
 	}
