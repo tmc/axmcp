@@ -57,12 +57,40 @@ func newNativeFlagsMapper(a *nativeContextAdapter, tx *nativeLeaseTransaction, p
 	return m, nil
 }
 
+// comparisonText funds both operands before a containing comparison runs.
+func (m *nativeFlagsMapper) comparisonText(ctx context.Context, a, b string) error {
+	if len(a) > m.context.lease.limits.maxTextBytes || len(b) > m.context.lease.limits.maxTextBytes {
+		return ErrCaptureResourceLimit
+	}
+	if err := m.work.spend(ctx, len(a)); err != nil {
+		return err
+	}
+	return m.work.spend(ctx, len(b))
+}
+
+func (m *nativeFlagsMapper) comparisonFact(ctx context.Context, a, b nativeAcquireFact) error {
+	for _, pair := range [][2]string{
+		{a.text.text, b.text.text},
+		{a.scalar.text, b.scalar.text},
+		{a.scalar.valueType.Name, b.scalar.valueType.Name},
+		{a.scalar.observation.payload.text, b.scalar.observation.payload.text},
+	} {
+		if err := m.comparisonText(ctx, pair[0], pair[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (m *nativeFlagsMapper) sameProducer(ctx context.Context, p, q nativeLeaseProducer) (bool, error) {
 	if p.producer != q.producer || p.qPresent != q.qPresent || len(p.p) != len(q.p) || len(p.q) != len(q.q) || len(p.d) != len(q.d) {
 		return false, nil
 	}
 	for i, k := range p.p {
-		if err := m.work.spend(ctx, len(k)+1); err != nil {
+		if err := m.work.spend(ctx, 1); err != nil {
+			return false, err
+		}
+		if err := m.comparisonText(ctx, k, q.p[i]); err != nil {
 			return false, err
 		}
 		if k != q.p[i] {
@@ -70,7 +98,10 @@ func (m *nativeFlagsMapper) sameProducer(ctx context.Context, p, q nativeLeasePr
 		}
 	}
 	for i, k := range p.q {
-		if err := m.work.spend(ctx, len(k)+1); err != nil {
+		if err := m.work.spend(ctx, 1); err != nil {
+			return false, err
+		}
+		if err := m.comparisonText(ctx, k, q.q[i]); err != nil {
 			return false, err
 		}
 		if k != q.q[i] {
@@ -78,7 +109,10 @@ func (m *nativeFlagsMapper) sameProducer(ctx context.Context, p, q nativeLeasePr
 		}
 	}
 	for i, d := range p.d {
-		if err := m.work.spend(ctx, len(d.key)+1); err != nil {
+		if err := m.work.spend(ctx, 1); err != nil {
+			return false, err
+		}
+		if err := m.comparisonText(ctx, d.key, q.d[i].key); err != nil {
 			return false, err
 		}
 		if d != q.d[i] {
@@ -147,11 +181,23 @@ func (m *nativeFlagsMapper) flags(ctx context.Context, origin, ref uintptr, p na
 		return flags, false, ErrContextTreeUnavailable
 	}
 	for key, fact := range facts {
-		if err = m.work.spend(ctx, len(key)+1); err != nil {
+		if len(key) > m.context.lease.limits.maxTextBytes {
+			return flags, false, ErrCaptureResourceLimit
+		}
+		if err = m.work.spend(ctx, 1); err != nil {
+			return
+		}
+		if err = m.work.spend(ctx, len(key)); err != nil {
 			return
 		}
 		original, exists := evidence.facts[key]
-		if !exists || fact != original {
+		if !exists {
+			return flags, false, ErrContextTreeUnavailable
+		}
+		if err = m.comparisonFact(ctx, fact, original); err != nil {
+			return
+		}
+		if fact != original {
 			return flags, false, ErrContextTreeUnavailable
 		}
 	}

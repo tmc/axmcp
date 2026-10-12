@@ -543,3 +543,147 @@ func TestNativeFlagsPlaceholderFunding(t *testing.T) {
 		t.Fatalf("unfunded initialization mapper=%v err=%v calls=%d", next, err, m.context.lease.calls)
 	}
 }
+
+// These controls use the real comparison callers with a bounded supplied ledger.
+func TestNativeFlagsComparisonBudget(t *testing.T) {
+	for _, field := range []string{"text", "scalar", "type", "payload"} {
+		for _, second := range []string{"equal", "unequal", "shorter"} {
+			t.Run(field+"/"+second, func(t *testing.T) {
+				set := func(f *nativeAcquireFact, s string) {
+					switch field {
+					case "text":
+						f.text.text = s
+					case "scalar":
+						f.scalar.text = s
+					case "type":
+						f.scalar.valueType.Name = s
+					case "payload":
+						f.scalar.observation.payload.text = s
+					}
+				}
+				a, b := nativeAcquireFact{}, nativeAcquireFact{}
+				set(&a, "abcdefgh")
+				other := "abcdefgh"
+				if second == "unequal" {
+					other = "abcdefgX"
+				}
+				if second == "shorter" {
+					other = "a"
+				}
+				set(&b, other)
+				for _, limit := range []int{8 + len(other), 8 + len(other) - 1} {
+					used := 0
+					m := &nativeFlagsMapper{context: &nativeContextAdapter{lease: &nativeLease{limits: nativeLeaseLimits{maxTextBytes: 8}}}}
+					m.work.callHook = func(context.Context) error { t.Fatal("unexpected comparison query"); return nil }
+					m.work.spendHook = func(_ context.Context, n int) error {
+						if n > limit-used {
+							return ErrCaptureResourceLimit
+						}
+						used += n
+						return nil
+					}
+					err := m.comparisonFact(context.Background(), a, b)
+					if limit == 8+len(other) {
+						if err != nil || used != limit {
+							t.Fatalf("used=%d err=%v", used, err)
+						}
+					} else if !errors.Is(err, ErrCaptureResourceLimit) || used != 8 {
+						t.Fatalf("partial used=%d err=%v", used, err)
+					}
+				}
+				for _, pair := range [][2]nativeAcquireFact{{a, b}, {b, a}} {
+					m := &nativeFlagsMapper{context: &nativeContextAdapter{lease: &nativeLease{limits: nativeLeaseLimits{maxTextBytes: 7}}}}
+					m.work.callHook = func(context.Context) error { t.Fatal("unexpected comparison query"); return nil }
+					m.work.spendHook = func(_ context.Context, n int) error {
+						if n != 0 {
+							t.Fatal("length rejection spent")
+						}
+						return nil
+					}
+					if !errors.Is(m.comparisonFact(context.Background(), pair[0], pair[1]), ErrCaptureResourceLimit) {
+						t.Fatal("oversized operand admitted")
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestNativeFlagsProducerComparisonBudget(t *testing.T) {
+	for _, kind := range []string{"P", "Q", "D"} {
+		t.Run(kind, func(t *testing.T) {
+			makeProducer := func(key string) nativeLeaseProducer {
+				p := nativeLeaseProducer{}
+				switch kind {
+				case "P":
+					p.p = []string{key}
+				case "Q":
+					p.q = []string{key}
+				case "D":
+					p.d = []nativeLeaseAttribute{{key: key}}
+				}
+				return p
+			}
+			for _, other := range []string{"abcdefgh", "abcdefgX", "a"} {
+				for _, limit := range []int{1 + 8 + len(other), 8 + len(other)} {
+					used := 0
+					m := &nativeFlagsMapper{context: &nativeContextAdapter{lease: &nativeLease{limits: nativeLeaseLimits{maxTextBytes: 8}}}}
+					m.work.callHook = func(context.Context) error { t.Fatal("unexpected comparison query"); return nil }
+					m.work.spendHook = func(_ context.Context, n int) error {
+						if n > limit-used {
+							return ErrCaptureResourceLimit
+						}
+						used += n
+						return nil
+					}
+					ok, err := m.sameProducer(context.Background(), makeProducer("abcdefgh"), makeProducer(other))
+					if limit == 1+8+len(other) {
+						if err != nil || ok != (other == "abcdefgh") || used != limit {
+							t.Fatalf("ok=%v used=%d err=%v", ok, used, err)
+						}
+					} else if !errors.Is(err, ErrCaptureResourceLimit) || used != 9 {
+						t.Fatalf("partial ok=%v used=%d err=%v", ok, used, err)
+					}
+				}
+			}
+			for _, keys := range [][2]string{{"abcdefghi", "a"}, {"a", "abcdefghi"}} {
+				used := 0
+				m := &nativeFlagsMapper{context: &nativeContextAdapter{lease: &nativeLease{limits: nativeLeaseLimits{maxTextBytes: 8}}}}
+				m.work.callHook = func(context.Context) error { t.Fatal("unexpected comparison query"); return nil }
+				m.work.spendHook = func(_ context.Context, n int) error { used += n; return nil }
+				ok, err := m.sameProducer(context.Background(), makeProducer(keys[0]), makeProducer(keys[1]))
+				if ok || !errors.Is(err, ErrCaptureResourceLimit) || used != 1 {
+					t.Fatalf("oversize ok=%v used=%d err=%v", ok, used, err)
+				}
+			}
+		})
+	}
+}
+
+func TestNativeFlagsFactComparisonCaller(t *testing.T) {
+	for _, field := range []string{"text", "scalar", "type", "payload"} {
+		t.Run(field, func(t *testing.T) {
+			m, o, r, p, f := nativeFlagsTest(t, nil, nil)
+			fact := nativeAcquireAbsent()
+			switch field {
+			case "text":
+				fact.text.text = "oversized"
+			case "scalar":
+				fact.scalar.text = "oversized"
+			case "type":
+				fact.scalar.valueType.Name = "oversized"
+			case "payload":
+				fact.scalar.observation.payload.text = "oversized"
+			}
+			f = map[string]nativeAcquireFact{"x": fact}
+			m.evidence = func(context.Context, uintptr) (nativeFlagsEvidence, error) {
+				return nativeFlagsEvidence{profile: nativeFlagsHierarchy, origin: o, transaction: m.tx, producer: p, facts: map[string]nativeAcquireFact{"x": fact}}, nil
+			}
+			m.context.lease.limits.maxTextBytes = 8
+			flags, value, err := m.flags(m.context.lease.ctx, o, r, p, f)
+			if !errors.Is(err, ErrCaptureResourceLimit) || flags != (contextPruneFlags{}) || value || m.context.lease.calls != 0 {
+				t.Fatalf("flags=%+v value=%v err=%v", flags, value, err)
+			}
+		})
+	}
+}
