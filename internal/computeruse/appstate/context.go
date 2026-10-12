@@ -37,8 +37,10 @@ type ContextNode struct {
 type ContextCapture struct {
 	Window computeruse.WindowInfo
 	// Title is capture-only optional title evidence; nil means it was not supplied.
-	Title            *ContextTitle
-	Nodes            []ContextNode
+	Title *ContextTitle
+	Nodes []ContextNode
+	// Presentation is supplied only after native transformation and rendering.
+	Presentation     *ContextPresentation
 	PNG              []byte
 	Screenshot       *computeruse.ScreenshotInfo
 	ImageUnavailable bool

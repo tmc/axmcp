@@ -240,15 +240,20 @@ func captureWith(ctx context.Context, app computeruse.AppInfo, id uint32, window
 			return Result{}, err
 		}
 	}
-	nodes := make([]Node, len(raw.Nodes))
-	for i, n := range raw.Nodes {
-		nodes[i] = contextNode(n)
-		if n.WebFocus != nil {
-			f := contextNode(*n.WebFocus)
-			nodes[i].WebFocus = &f
+	var result Result
+	if raw.Presentation != nil {
+		result, err = buildPresentation(app, raw.Window, start, raw.Presentation, raw.PNG, raw.Screenshot, o, started, time.Now().UTC(), preambleTitle)
+	} else {
+		nodes := make([]Node, len(raw.Nodes))
+		for i, n := range raw.Nodes {
+			nodes[i] = contextNode(n)
+			if n.WebFocus != nil {
+				f := contextNode(*n.WebFocus)
+				nodes[i].WebFocus = &f
+			}
 		}
+		result, err = build(app, raw.Window, start, nodes, raw.PNG, raw.Screenshot, o, started, time.Now().UTC(), preambleTitle)
 	}
-	result, err := build(app, raw.Window, start, nodes, raw.PNG, raw.Screenshot, o, started, time.Now().UTC(), preambleTitle)
 	if err != nil {
 		return Result{}, err
 	}

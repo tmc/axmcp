@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tmc/axmcp/internal/computeruse"
+	"github.com/tmc/axmcp/internal/computeruse/appstate"
 )
 
 const maxTextBytes = 1 << 20
@@ -143,11 +144,22 @@ func Build(app computeruse.AppInfo, window computeruse.WindowInfo, birth Process
 }
 
 func build(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, nodes []Node, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time, preambleTitle string) (Result, error) {
+	return buildCapture(app, window, birth, nodes, nil, data, metadata, options, started, finished, preambleTitle)
+}
+
+func buildPresentation(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, presentation *appstate.ContextPresentation, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time, preambleTitle string) (Result, error) {
+	if presentation == nil {
+		return Result{}, NewError("tree_unavailable", errors.New("missing native presentation"))
+	}
+	return buildCapture(app, window, birth, nil, presentation, data, metadata, options, started, finished, preambleTitle)
+}
+
+func buildCapture(app computeruse.AppInfo, window computeruse.WindowInfo, birth ProcessStart, nodes []Node, presentation *appstate.ContextPresentation, data []byte, metadata *computeruse.ScreenshotInfo, options Options, started, finished time.Time, preambleTitle string) (Result, error) {
 	o, err := options.Normalize()
 	if err != nil {
 		return Result{}, err
 	}
-	if len(nodes) == 0 {
+	if presentation == nil && len(nodes) == 0 {
 		return Result{}, NewError("tree_unavailable", errors.New("empty accessibility tree"))
 	}
 	for _, n := range nodes {
@@ -193,7 +205,11 @@ func build(app computeruse.AppInfo, window computeruse.WindowInfo, birth Process
 	} else if o.Image == "auto" {
 		r.Warnings = append(r.Warnings, "image_unavailable")
 	}
-	r.Context, r.Tree, err = formatWithTitle(app, window, r.Image, nodes, o, preambleTitle)
+	if presentation != nil {
+		r.Context, r.Tree, err = formatPresentation(app, window, r.Image, *presentation, o, preambleTitle)
+	} else {
+		r.Context, r.Tree, err = formatWithTitle(app, window, r.Image, nodes, o, preambleTitle)
+	}
 	if err != nil {
 		return Result{}, err
 	}
