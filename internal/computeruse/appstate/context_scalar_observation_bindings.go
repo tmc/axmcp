@@ -15,17 +15,18 @@ type contextScalarClassCache struct {
 	classes map[uintptr]bool
 }
 type contextScalarObservationFunctions struct {
-	typeID                                                           func(uintptr) uintptr
-	booleanType, numberType, stringType, dateType, urlType, dataType func() uintptr
-	booleanValue                                                     func(uintptr) bool
-	numberDouble                                                     func(uintptr, int, *float64) bool
-	numberInteger                                                    func(uintptr, int, *int64) bool
-	numberFloat                                                      func(uintptr) bool
-	createInteger                                                    func(uintptr, int, *int64) uintptr
-	createDouble                                                     func(uintptr, int, *float64) uintptr
-	release                                                          func(uintptr)
-	objectClass                                                      func(uintptr) uintptr
-	cache                                                            *contextScalarClassCache
+	typeID                                                                     func(uintptr) uintptr
+	booleanType, numberType, stringType, dateType, urlType, dataType, nullType func() uintptr
+	booleanValue                                                               func(uintptr) bool
+	numberDouble                                                               func(uintptr, int, *float64) bool
+	numberInteger                                                              func(uintptr, int, *int64) bool
+	numberFloat                                                                func(uintptr) bool
+	createInteger                                                              func(uintptr, int, *int64) uintptr
+	createDouble                                                               func(uintptr, int, *float64) uintptr
+	retain                                                                     func(uintptr) uintptr
+	release                                                                    func(uintptr)
+	objectClass                                                                func(uintptr) uintptr
+	cache                                                                      *contextScalarClassCache
 }
 
 var loadContextScalarObservationFunctions = sync.OnceValues(func() (*contextScalarObservationFunctions, error) {
@@ -53,7 +54,7 @@ func openContextScalarObservationFunctions(loader contextTitleLoader) (f *contex
 			name string
 			fn   any
 		}{
-			{"CFGetTypeID", &f.typeID}, {"CFBooleanGetTypeID", &f.booleanType}, {"CFNumberGetTypeID", &f.numberType}, {"CFStringGetTypeID", &f.stringType}, {"CFDateGetTypeID", &f.dateType}, {"CFURLGetTypeID", &f.urlType}, {"CFDataGetTypeID", &f.dataType}, {"CFBooleanGetValue", &f.booleanValue}, {"CFNumberGetValue", &f.numberDouble}, {"CFNumberGetValue", &f.numberInteger}, {"CFNumberIsFloatType", &f.numberFloat}, {"CFNumberCreate", &f.createInteger}, {"CFNumberCreate", &f.createDouble}, {"CFRelease", &f.release}}},
+			{"CFGetTypeID", &f.typeID}, {"CFNullGetTypeID", &f.nullType}, {"CFRetain", &f.retain}, {"CFBooleanGetTypeID", &f.booleanType}, {"CFNumberGetTypeID", &f.numberType}, {"CFStringGetTypeID", &f.stringType}, {"CFDateGetTypeID", &f.dateType}, {"CFURLGetTypeID", &f.urlType}, {"CFDataGetTypeID", &f.dataType}, {"CFBooleanGetValue", &f.booleanValue}, {"CFNumberGetValue", &f.numberDouble}, {"CFNumberGetValue", &f.numberInteger}, {"CFNumberIsFloatType", &f.numberFloat}, {"CFNumberCreate", &f.createInteger}, {"CFNumberCreate", &f.createDouble}, {"CFRelease", &f.release}}},
 		{"/usr/lib/libobjc.A.dylib", []struct {
 			name string
 			fn   any
