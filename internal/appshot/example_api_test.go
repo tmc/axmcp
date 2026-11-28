@@ -84,39 +84,6 @@ func ExampleExportChecked() {
 	// Output: permission_denied
 }
 
-func ExampleToolResult() {
-	r := appshot.Result{Version: 1, AppshotID: "example", App: computeruse.AppInfo{Name: "Example", BundleID: "com.example"}, Context: "<appshot app=\"Example\" bundle-identifier=\"com.example\">\n[0] AXWindow\n</appshot>"}
-	tool, err := appshot.ToolResult(r)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	fmt.Println(len(tool.Content))
-	// Output: 2
-}
-
-func ExampleModelInputs() {
-	r := appshot.Result{Version: 1, AppshotID: "example", App: computeruse.AppInfo{Name: "Example", BundleID: "com.example"}, Context: "<appshot app=\"Example\" bundle-identifier=\"com.example\">\n[0] AXWindow\n</appshot>"}
-	tool, err := appshot.ToolResult(r)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	inputs, err := appshot.ModelInputs(tool)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	fmt.Println(inputs[0].Type)
-	// Output: input_text
-}
-
-func ExampleToolError() {
-	tool := appshot.ToolError(appshot.NewError("permission_denied", fmt.Errorf("accessibility revoked")))
-	fmt.Println(tool.IsError)
-	// Output: true
-}
-
 func ExampleArgumentFields() {
 	fields, err := appshot.ArgumentFields([]byte(`{"image":"omit"}`))
 	fmt.Println(string(fields["image"]), err)

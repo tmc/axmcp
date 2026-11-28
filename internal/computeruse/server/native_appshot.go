@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tmc/axmcp/internal/appshotmcp"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/axmcp/internal/appshot"
 	"github.com/tmc/axmcp/internal/computeruse"
@@ -168,44 +170,44 @@ func registerNativeAppshotTool(server *mcp.Server, r *nativeRunner) {
 		decoder := json.NewDecoder(bytes.NewReader(req.Params.Arguments))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&in); err != nil {
-			return appshot.ToolError(appshot.NewError("invalid_argument", err)), nil
+			return appshotmcp.ToolError(appshot.NewError("invalid_argument", err)), nil
 		}
 		var extra any
 		if err := decoder.Decode(&extra); err != io.EOF {
-			return appshot.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("invalid arguments"))), nil
+			return appshotmcp.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("invalid arguments"))), nil
 		}
 		fields, err := appshot.ArgumentFields(req.Params.Arguments)
 		if err != nil {
-			return appshot.ToolError(appshot.NewError("invalid_argument", err)), nil
+			return appshotmcp.ToolError(appshot.NewError("invalid_argument", err)), nil
 		}
 		for name := range fields {
 			switch name {
 			case "target_handle", "image", "timeout_ms", "max_nodes", "max_text_bytes":
 			default:
-				return appshot.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("unknown argument"))), nil
+				return appshotmcp.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("unknown argument"))), nil
 			}
 		}
 		for name, value := range map[string]int{"timeout_ms": in.TimeoutMS, "max_nodes": in.MaxNodes, "max_text_bytes": in.MaxTextBytes} {
 			if _, present := fields[name]; present && value == 0 {
-				return appshot.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("%s must be positive", name))), nil
+				return appshotmcp.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("%s must be positive", name))), nil
 			}
 		}
 		if _, present := fields["image"]; present && in.Image == "" {
-			return appshot.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("image must not be empty"))), nil
+			return appshotmcp.ToolError(appshot.NewError("invalid_argument", fmt.Errorf("image must not be empty"))), nil
 		}
 		options, err := (appshot.Options{Image: in.Image, TimeoutMS: in.TimeoutMS, MaxNodes: in.MaxNodes, MaxTextBytes: in.MaxTextBytes}).Normalize()
 		if err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(options.TimeoutMS)*time.Millisecond)
 		defer cancel()
 		var result *mcp.CallToolResult
-		_, err = r.appshotComplete(ctx, req, in, func(out appshot.Result) error { var err error; result, err = appshot.ToolResult(out); return err })
+		_, err = r.appshotComplete(ctx, req, in, func(out appshot.Result) error { var err error; result, err = appshotmcp.ToolResult(out); return err })
 		if err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		if err := ctx.Err(); err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		return result, nil
 	})

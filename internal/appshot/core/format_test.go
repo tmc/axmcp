@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tmc/axmcp/internal/appshot/testfixture"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/axmcp/internal/computeruse"
@@ -50,18 +50,8 @@ func TestBudgets(t *testing.T) {
 		})
 	}
 }
-func testPNG(t *testing.T) ([]byte, *computeruse.ScreenshotInfo) {
-	t.Helper()
-	var b bytes.Buffer
-	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
-		t.Fatal(err)
-	}
-	d := b.Bytes()
-	h := sha256.Sum256(d)
-	return d, &computeruse.ScreenshotInfo{ImageID: fmt.Sprintf("%x", h), Width: 2, Height: 2, SourceKind: "window", TargetWindow: 7, GlobalRect: computeruse.CaptureRect{Width: 1, Height: 1}, ScaleX: 2, ScaleY: 2, Displays: []computeruse.DisplayInfo{{ID: 1, PixelWidth: 2, PixelHeight: 2, Bounds: computeruse.CaptureRect{Width: 1, Height: 1}}}}
-}
 func TestPNG(t *testing.T) {
-	d, m := testPNG(t)
+	d, m := testfixture.PNG(t)
 	if e := ValidatePNG(d, m); e != nil {
 		t.Fatal(e)
 	}
@@ -77,7 +67,7 @@ func TestPNG(t *testing.T) {
 	}
 }
 func TestPNGRejectsTrailingData(t *testing.T) {
-	data, metadata := testPNG(t)
+	data, metadata := testfixture.PNG(t)
 	for _, tc := range []struct {
 		name string
 		tail []byte
@@ -133,7 +123,7 @@ func TestPNGTrailingDataPublication(t *testing.T) {
 }
 
 func TestBuildCopies(t *testing.T) {
-	d, m := testPNG(t)
+	d, m := testfixture.PNG(t)
 	r, e := Build(computeruse.AppInfo{}, computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, ProcessStart{}, []Node{{}}, d, m, Options{}, time.Now(), time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -266,7 +256,7 @@ func TestExportWriteFailureCleanup(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer os.RemoveAll(base)
-			data, meta := testPNG(t)
+			data, meta := testfixture.PNG(t)
 			now := time.Now()
 			shot, err := Build(computeruse.AppInfo{}, computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1}, ProcessStart{}, []Node{{}}, data, meta, Options{Image: "required"}, now, now)
 			if err != nil {
@@ -387,7 +377,7 @@ func TestNodeCountExcludesSentinel(t *testing.T) {
 }
 
 func TestDisplayTopology(t *testing.T) {
-	data, metadata := testPNG(t)
+	data, metadata := testfixture.PNG(t)
 	metadata.Displays = append(metadata.Displays, metadata.Displays[0])
 	if ValidatePNG(data, metadata) == nil {
 		t.Fatal("accepted duplicated display identity")

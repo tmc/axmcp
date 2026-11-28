@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tmc/axmcp/internal/appshotmcp"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/axmcp/internal/appshot"
 	"github.com/tmc/axmcp/internal/computeruse"
@@ -62,7 +64,7 @@ func TestAXAppshotMCPClient(t *testing.T) {
 	if err != nil || tool.IsError {
 		t.Fatalf("tool=%+v err=%v", tool, err)
 	}
-	inputs, err := appshot.ModelInputs(tool)
+	inputs, err := appshotmcp.ModelInputs(tool)
 	if err != nil || len(inputs) != 2 || inputs[0].Text != fixture.Context || inputs[1].Detail != "original" {
 		t.Fatalf("inputs=%+v err=%v", inputs, err)
 	}
@@ -201,7 +203,7 @@ func TestAXAppshotLateRevocation(t *testing.T) {
 					t.Fatalf("screen queries=%d, want %d", screenQueries, wantQueries)
 				}
 				if mode == "screen" && policy == "omit" {
-					inputs, err := appshot.ModelInputs(r)
+					inputs, err := appshotmcp.ModelInputs(r)
 					if r.IsError || err != nil || len(inputs) != 1 || inputs[0].Text != fixture.Context || len(r.Content) != 2 {
 						t.Fatalf("omit result=%+v error=%v", r, err)
 					}

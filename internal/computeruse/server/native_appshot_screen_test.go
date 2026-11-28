@@ -11,6 +11,8 @@ import (
 	"image/png"
 	"strings"
 
+	"github.com/tmc/axmcp/internal/appshotmcp"
+
 	"testing"
 	"time"
 
@@ -108,7 +110,7 @@ func TestNativeAppshotScreenRevocationAfterEncoding(t *testing.T) {
 				return appshot.Build(target.App, target.Window, target.Start, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, data, meta, appshot.Options{Image: policy}, now, now)
 			}
 			out, err := r.appshotComplete(t.Context(), nil, nativeAppshotInput{TargetHandle: "handle", Image: policy}, func(shot appshot.Result) error {
-				if _, err := appshot.ToolResult(shot); err != nil {
+				if _, err := appshotmcp.ToolResult(shot); err != nil {
 					return err
 				}
 				b.screen = false
@@ -133,7 +135,7 @@ func TestNativeAppshotTextScreenHistory(t *testing.T) {
 				return appshot.Build(target.App, target.Window, target.Start, []appshot.Node{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, nil, nil, appshot.Options{Image: policy}, now, now)
 			}
 			out, err := r.appshotComplete(t.Context(), nil, nativeAppshotInput{TargetHandle: "handle", Image: policy}, func(shot appshot.Result) error {
-				if _, err := appshot.ToolResult(shot); err != nil {
+				if _, err := appshotmcp.ToolResult(shot); err != nil {
 					return err
 				}
 				b.screen = false
@@ -217,7 +219,7 @@ func TestNativeAppshotWireFinalGate(t *testing.T) {
 					t.Fatal("omit queried screen permission")
 				}
 				if denied == "screen" && policy == "omit" {
-					inputs, err := appshot.ModelInputs(result)
+					inputs, err := appshotmcp.ModelInputs(result)
 					if result.IsError || err != nil || len(inputs) != 1 || len(result.Content) != 2 {
 						t.Fatalf("omit failed final screen gate: result=%+v err=%v", result, err)
 					}
@@ -327,7 +329,7 @@ func TestNativeAppshotWireCaptureAuthorization(t *testing.T) {
 						t.Fatal("omit queried screen permission")
 					}
 					if code == "" {
-						inputs, err := appshot.ModelInputs(result)
+						inputs, err := appshotmcp.ModelInputs(result)
 						if err != nil || len(inputs) != 1 {
 							t.Fatalf("text-only capture failed: %v", err)
 						}
@@ -408,7 +410,7 @@ func TestNativeAppshotWireTextScreenHistory(t *testing.T) {
 				t.Fatal("did not exercise prepared text at final permission gate")
 			}
 			if policy == "omit" {
-				inputs, err := appshot.ModelInputs(result)
+				inputs, err := appshotmcp.ModelInputs(result)
 				if result.IsError || err != nil || len(inputs) != 1 || inputs[0].Text != prepared.Context || b.screenQueries != 0 || len(prepared.Warnings) != 0 {
 					t.Fatalf("omit required screen: result=%+v error=%v", result, err)
 				}

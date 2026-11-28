@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tmc/axmcp/internal/appshotmcp"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/axmcp/internal/appshot"
@@ -78,32 +80,32 @@ func registerAXAppshotCapture(s *mcp.Server, capture func(context.Context, axApp
 	}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		in, err := decodeAXAppshot(req.Params.Arguments)
 		if err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		options, err := in.options().Normalize()
 		if err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(options.TimeoutMS)*time.Millisecond)
 		defer cancel()
 		out, err := capture(ctx, in)
 		if err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
-		result, err := appshot.ToolResult(out)
+		result, err := appshotmcp.ToolResult(out)
 		if err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		if err := ctx.Err(); err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		if access != nil {
 			if err := access(ctx, out); err != nil {
-				return appshot.ToolError(err), nil
+				return appshotmcp.ToolError(err), nil
 			}
 		}
 		if err := ctx.Err(); err != nil {
-			return appshot.ToolError(err), nil
+			return appshotmcp.ToolError(err), nil
 		}
 		return result, nil
 	})

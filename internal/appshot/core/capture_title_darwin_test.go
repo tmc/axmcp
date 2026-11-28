@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tmc/axmcp/internal/appshot/testfixture"
+
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
@@ -150,7 +152,7 @@ func TestCaptureTitleInvalidPID(t *testing.T) {
 func TestCaptureTitleCopiedBeforeResize(t *testing.T) {
 	birth := ProcessStart{Seconds: 1}
 	title := &appstate.ContextTitle{Text: "selected title", Present: true}
-	pixels, metadata := testPNG(t)
+	pixels, metadata := testfixture.PNG(t)
 	f := captureFunctions{processStart: func(int) (ProcessStart, error) { return birth, nil }, trusted: func() bool { return true }, screenTrusted: func() bool { return true }, capture: func(context.Context, computeruse.AppInfo, uint32, *axuiautomation.Element, int, string) (appstate.ContextCapture, error) {
 		return appstate.ContextCapture{Title: title, Window: computeruse.WindowInfo{WindowID: 7, Title: "raw title", Width: 1, Height: 1}, Nodes: []appstate.ContextNode{{ElementNode: computeruse.ElementNode{Role: "AXWindow", ParentIndex: -1}}}, PNG: pixels, Screenshot: metadata}, nil
 	}, resize: func(ctx context.Context, data []byte, info *computeruse.ScreenshotInfo) ([]byte, *computeruse.ScreenshotInfo, error) {

@@ -10,6 +10,8 @@ import (
 	"image/png"
 	"testing"
 
+	"github.com/tmc/axmcp/internal/appshot/testfixture"
+
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
@@ -46,7 +48,7 @@ func TestCaptureImageProcessingGuards(t *testing.T) {
 				expire = c.expire
 				defer expire()
 			}
-			data, metadata := testPNG(t)
+			data, metadata := testfixture.PNG(t)
 			window := computeruse.WindowInfo{WindowID: 7, Width: 1, Height: 1, ScreenshotWidth: 2, ScreenshotHeight: 2}
 			switch tt.change {
 			case "target":

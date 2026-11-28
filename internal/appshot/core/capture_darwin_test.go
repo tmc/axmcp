@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tmc/axmcp/internal/appshot/testfixture"
+
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
@@ -103,7 +105,7 @@ func TestCaptureInitialPermissions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			start := ProcessStart{Seconds: 1}
 			captures, screens := 0, 0
-			pixels, metadata := testPNG(t)
+			pixels, metadata := testfixture.PNG(t)
 			f := captureFunctions{resize: captureResizeIdentity,
 				processStart:  func(int) (ProcessStart, error) { return start, nil },
 				trusted:       func() bool { return tc.ax },

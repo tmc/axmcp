@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/tmc/axmcp/internal/appshot/testfixture"
+
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/appstate"
@@ -47,7 +49,7 @@ func TestCaptureFinalScreenTermination(t *testing.T) {
 					want = context.DeadlineExceeded
 				}
 				start := ProcessStart{Seconds: 1}
-				pixels, metadata := testPNG(t)
+				pixels, metadata := testfixture.PNG(t)
 				policy := "auto"
 				if mode == "required PNG" {
 					policy = "required"

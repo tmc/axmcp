@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tmc/axmcp/internal/appshotmcp"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/axmcp/internal/appshot"
 	"github.com/tmc/axmcp/internal/computeruse"
@@ -324,7 +326,7 @@ func TestNativeAppshotImageClientRoundTrip(t *testing.T) {
 		if fallback {
 			wire.StructuredContent = nil
 		}
-		inputs, err := appshot.ModelInputs(&wire)
+		inputs, err := appshotmcp.ModelInputs(&wire)
 		if err != nil || len(inputs) != 2 {
 			t.Fatalf("fallback=%v inputs=%+v error=%v", fallback, inputs, err)
 		}

@@ -1,5 +1,5 @@
-// Package mcpwire maps appshot attachments to MCP content blocks.
-package mcpwire
+// Package wire maps appshot attachments to MCP content blocks.
+package wire
 
 import (
 	"errors"
