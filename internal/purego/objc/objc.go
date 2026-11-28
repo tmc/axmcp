@@ -126,21 +126,13 @@ func RegisterClassPair(cls Class) {
 }
 
 // AddMethod adds a new method to a class.
-// impl must be a uintptr from purego.NewCallback.
-func AddMethod(cls Class, sel SEL, impl any, types string) bool {
+// impl must be a uintptr from NewCallback.
+func AddMethod(cls Class, sel SEL, impl uintptr, types string) bool {
 	initObjCRuntime()
 	if class_addMethod == nil {
 		return false
 	}
-
-	var imp uintptr
-	switch v := impl.(type) {
-	case uintptr:
-		imp = v
-	default:
-		panic("AddMethod expects uintptr IMP (use purego.NewCallback)")
-	}
-	return class_addMethod(cls, sel, imp, types)
+	return class_addMethod(cls, sel, impl, types)
 }
 
 // NewCallback creates a Go callback for C.

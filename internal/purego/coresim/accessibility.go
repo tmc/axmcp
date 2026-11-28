@@ -59,7 +59,7 @@ type AccessibilityElement struct {
 	AXValue      string                  `json:"AXValue,omitempty"`
 	AXIdentifier string                  `json:"AXIdentifier,omitempty"`
 	AXFrame      map[string]float64      `json:"AXFrame,omitempty"`
-	AXUniqueId   string                  `json:"AXUniqueId,omitempty"`
+	AXUniqueID   string                  `json:"AXUniqueId,omitempty"`
 	AXTraits     uint64                  `json:"AXTraits,omitempty"`
 	AXEnabled    bool                    `json:"AXEnabled,omitempty"`
 	AXChildren   []*AccessibilityElement `json:"AXChildren,omitempty"`
@@ -68,32 +68,6 @@ type AccessibilityElement struct {
 	RawData      []byte                  `json:"-"`
 	RawElement   map[string]interface{}  `json:"-"`
 	Token        string                  `json:"-"` // Token for AXPDelegate session
-}
-
-// ... (Constants)
-
-// GetFrontmostApplicationElement retrieves the frontmost application element.
-func (d SimDevice) GetFrontmostApplicationElement(token string) (*AccessibilityElement, error) {
-	if d.id == 0 {
-		return nil, fmt.Errorf("device is nil")
-	}
-
-	if result := RegisterDeviceForToken(&d); token == "" {
-		token = result
-		defer UnregisterToken(token)
-	} else if token != result {
-		// If caller provided token, ensure it's registered?
-		// Caller is responsible for registration if they provide a string.
-	}
-
-	// Ensure we are registered if token provided
-	// Actually RegisterDeviceForToken returns a new token.
-	// If caller passes token, we assume it's valid.
-
-	// ...
-	// Use token
-	// ...
-	return nil, fmt.Errorf("GetFrontmostApplicationElement deprecated, use GetAccessibilityElements")
 }
 
 // GetAccessibilityElements retrieves accessibility elements from a booted simulator.
@@ -124,7 +98,7 @@ func (d SimDevice) GetAccessibilityElements() ([]*AccessibilityElement, error) {
 
 	// Create Synthetic Root
 	root := &AccessibilityElement{
-		AXUniqueId: "0",
+		AXUniqueID: "0",
 		Role:       "application",
 		PID:        hitElement.PID,
 		AXLabel:    "Frontmost App (Synthetic)",
@@ -148,7 +122,7 @@ func (d SimDevice) GetAccessibilityElementsForPID(pid int) ([]*AccessibilityElem
 
 	// Direct Root Creation
 	root := &AccessibilityElement{
-		AXUniqueId: "0",
+		AXUniqueID: "0",
 		Role:       "application",
 		PID:        int32(pid),
 		AXLabel:    fmt.Sprintf("App PID %d", pid),
@@ -179,7 +153,7 @@ func (d SimDevice) FetchChildren(element *AccessibilityElement) ([]*Accessibilit
 	trans := objc.Send[objc.ID](transAlloc, objc.Sel("init"))
 
 	var objectID uint64
-	fmt.Sscanf(element.AXUniqueId, "%d", &objectID)
+	fmt.Sscanf(element.AXUniqueID, "%d", &objectID)
 
 	objc.Send[objc.ID](trans, objc.Sel("setObjectID:"), objectID)
 	objc.Send[objc.ID](trans, objc.Sel("setPid:"), element.PID)
@@ -262,7 +236,7 @@ func (d SimDevice) UpgradeElement(element *AccessibilityElement) (*Accessibility
 	trans := objc.Send[objc.ID](objc.Send[objc.ID](objc.ID(transClass), objc.Sel("alloc")), objc.Sel("init"))
 
 	var objectID uint64
-	fmt.Sscanf(element.AXUniqueId, "%d", &objectID)
+	fmt.Sscanf(element.AXUniqueID, "%d", &objectID)
 	objc.Send[objc.ID](trans, objc.Sel("setObjectID:"), objectID)
 	objc.Send[objc.ID](trans, objc.Sel("setPid:"), element.PID)
 
@@ -345,7 +319,7 @@ func (d SimDevice) PerformAction(element *AccessibilityElement, actionType uint6
 	trans := objc.Send[objc.ID](transAlloc, objc.Sel("init"))
 
 	var objectID uint64
-	fmt.Sscanf(element.AXUniqueId, "%d", &objectID)
+	fmt.Sscanf(element.AXUniqueID, "%d", &objectID)
 
 	objc.Send[objc.ID](trans, objc.Sel("setObjectID:"), objectID)
 	objc.Send[objc.ID](trans, objc.Sel("setPid:"), element.PID)
@@ -415,7 +389,7 @@ func parseTranslationObject(trans objc.ID) *AccessibilityElement {
 	el := &AccessibilityElement{}
 
 	objID := objc.Send[uint64](trans, objc.Sel("objectID"))
-	el.AXUniqueId = fmt.Sprintf("%d", objID)
+	el.AXUniqueID = fmt.Sprintf("%d", objID)
 
 	el.PID = int32(objc.Send[int](trans, objc.Sel("pid")))
 
@@ -423,9 +397,9 @@ func parseTranslationObject(trans objc.ID) *AccessibilityElement {
 	if rawDataObj != 0 {
 		length := objc.Send[int](rawDataObj, objc.Sel("length"))
 		if length > 0 {
-			ptr := objc.Send[uintptr](rawDataObj, objc.Sel("bytes"))
+			ptr := objc.Send[*byte](rawDataObj, objc.Sel("bytes"))
 			el.RawData = make([]byte, length)
-			src := unsafe.Slice((*byte)(unsafe.Pointer(ptr)), length)
+			src := unsafe.Slice(ptr, length)
 			copy(el.RawData, src)
 		}
 	}
@@ -447,14 +421,6 @@ func parseTranslationObject(trans objc.ID) *AccessibilityElement {
 		// Value can be string or number
 		desc := objc.Send[objc.ID](axValue, objc.Sel("description"))
 		el.AXValue = objc.GoString(desc)
-	}
-
-	// Frame from Description
-	descFrame := objc.Send[objc.ID](trans, objc.Sel("description"))
-	if descFrame != 0 {
-		d := objc.GoString(descFrame)
-		// Append to AXValue to debug
-		el.AXValue = fmt.Sprintf("FrameDesc: %s | Val: %s", d, el.AXValue)
 	}
 
 	return el

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"sync"
@@ -41,8 +42,8 @@ func generateToken() string {
 // Manual Block Implementation
 var (
 	_NSConcreteGlobalBlock uintptr
-	_malloc                func(size uintptr) uintptr
-	_free                  func(ptr uintptr)
+	_malloc                func(size uintptr) unsafe.Pointer
+	_free                  func(ptr unsafe.Pointer)
 	initBlockOnce          sync.Once
 )
 
@@ -63,12 +64,12 @@ func initBlocks() {
 	initBlockOnce.Do(func() {
 		lib, err := purego.Dlopen("/usr/lib/libSystem.B.dylib", purego.RTLD_NOW|purego.RTLD_GLOBAL)
 		if err != nil {
-			fmt.Println("Failed to open libSystem:", err)
+			slog.Warn("failed to open libSystem", "err", err)
 			return
 		}
 		_NSConcreteGlobalBlock, err = purego.Dlsym(lib, "_NSConcreteGlobalBlock")
 		if err != nil {
-			fmt.Println("Failed to find _NSConcreteGlobalBlock:", err)
+			slog.Warn("failed to find _NSConcreteGlobalBlock", "err", err)
 		}
 		purego.RegisterLibFunc(&_malloc, lib, "malloc")
 		purego.RegisterLibFunc(&_free, lib, "free")
@@ -98,19 +99,19 @@ func createGlobalBlock(invoke uintptr) (unsafe.Pointer, func()) {
 	}
 
 	// Initialize Descriptor
-	desc := (*blockDescriptor)(unsafe.Pointer(descPtr))
+	desc := (*blockDescriptor)(descPtr)
 	desc.reserved = 0
 	desc.size = layoutSize
 
 	// Initialize Layout
-	layout := (*blockLayout)(unsafe.Pointer(layoutPtr))
+	layout := (*blockLayout)(layoutPtr)
 	layout.isa = _NSConcreteGlobalBlock
 	layout.flags = 1 << 28 // BLOCK_IS_GLOBAL
 	layout.reserved = 0
 	layout.invoke = invoke
-	layout.descriptor = descPtr
+	layout.descriptor = uintptr(descPtr)
 
-	return unsafe.Pointer(layoutPtr), cleanup
+	return layoutPtr, cleanup
 }
 
 func InitAXPDelegate() {
@@ -137,7 +138,7 @@ func InitAXPDelegate() {
 				}
 				return resp
 			})
-			return objc.ID(uintptr(unsafe.Pointer(blk)))
+			return objc.ID(blk)
 		})
 		objc.AddMethod(newCls, objc.Sel("accessibilityTranslationDelegateBridgeCallbackWithToken:"), imp, "@:@:@")
 

@@ -2,6 +2,8 @@ package coresim
 
 import (
 	"fmt"
+	"log/slog"
+	"runtime"
 	"sync"
 	"unsafe"
 
@@ -13,6 +15,7 @@ var (
 	indigoOnce  sync.Once
 	indigoCalls struct {
 		MessageForMouseNSEvent uintptr
+		msgForMouse            func(*CGPoint, uintptr, int32, int32, bool) *IndigoMessage
 	}
 	simKitLib uintptr
 )
@@ -24,7 +27,7 @@ func initIndigo() {
 		path := "/Applications/Xcode.app/Contents/Developer/Library/PrivateFrameworks/SimulatorKit.framework/SimulatorKit"
 		simKitLib, err = purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_GLOBAL)
 		if err != nil {
-			fmt.Printf("Failed to load SimulatorKit: %v\n", err)
+			slog.Warn("failed to load SimulatorKit", "path", path, "err", err)
 			return
 		}
 
@@ -32,6 +35,9 @@ func initIndigo() {
 		indigoCalls.MessageForMouseNSEvent, _ = purego.Dlsym(simKitLib, "IndigoHIDMessageForButton")
 		if indigoCalls.MessageForMouseNSEvent == 0 {
 			indigoCalls.MessageForMouseNSEvent, _ = purego.Dlsym(simKitLib, "IndigoHIDMessageForMouseNSEvent")
+		}
+		if indigoCalls.MessageForMouseNSEvent != 0 {
+			purego.RegisterFunc(&indigoCalls.msgForMouse, indigoCalls.MessageForMouseNSEvent)
 		}
 	})
 }
@@ -110,15 +116,17 @@ func (c *SimDeviceLegacyClient) SendMessage(msg []byte) error {
 
 	// sendWithMessage:freeWhenDone:completionQueue:completion:
 	objc.Send[objc.ID](c.id, objc.Sel("sendWithMessage:freeWhenDone:completionQueue:completion:"),
-		unsafe.Pointer(&msg[0]), false, queue, unsafe.Pointer(&block))
+		unsafe.Pointer(&msg[0]), false, queue, block)
 
-	// Wait for completion
-	return <-done
+	// Wait for completion and keep msg alive until CoreSimulator finishes reading it.
+	err := <-done
+	runtime.KeepAlive(msg)
+	return err
 }
 
 func (d SimDevice) Tap(x, y float64) error {
 	initIndigo()
-	if indigoCalls.MessageForMouseNSEvent == 0 {
+	if indigoCalls.msgForMouse == nil {
 		return fmt.Errorf("IndigoHIDMessageForMouseNSEvent symbol not found")
 	}
 
@@ -127,16 +135,9 @@ func (d SimDevice) Tap(x, y float64) error {
 	// point0, point1 are pointers to CGPoint.
 	// target=0x32, eventType=2 (Touch?), something=0
 
-	// CGPoint is {x, y} (doubles)
-	pt := struct{ X, Y float64 }{x, y}
+	pt := CGPoint{X: x, Y: y}
 
-	// Call C function via purego.SyscallN? No, it's a bound function.
-	// purego.RegisterFunc?
-	// We need to register it.
-	var msgForMouse func(*struct{ X, Y float64 }, uintptr, int32, int32, bool) *IndigoMessage
-	purego.RegisterFunc(&msgForMouse, indigoCalls.MessageForMouseNSEvent)
-
-	template := msgForMouse(&pt, 0, 0x32, 2, false)
+	template := indigoCalls.msgForMouse(&pt, 0, 0x32, 2, false)
 	if template == nil {
 		return fmt.Errorf("failed to create template message")
 	}

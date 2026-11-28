@@ -3,6 +3,7 @@ package coresim
 
 import (
 	"fmt"
+	"log/slog"
 	"sync"
 	"unsafe"
 
@@ -49,7 +50,7 @@ func init() {
 		var err error
 		coreSimLib, err = objc.Dlopen("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator", objc.RTLD_NOW|objc.RTLD_GLOBAL)
 		if err != nil {
-			fmt.Printf("Failed to load CoreSimulator: %v\n", err)
+			slog.Warn("failed to load CoreSimulator", "err", err)
 			return
 		}
 
@@ -251,14 +252,16 @@ func (d SimDevice) SendAccessibilityRequestAsync(request objc.ID, queue objc.ID,
 		return
 	}
 
-	// Create block for completion handler
-	block := objc.NewBlock(func(_ objc.Block, response objc.ID) {
+	// Create block for completion handler; release it inside the callback
+	// after callback(response) finishes so Objective-C never invokes a freed block.
+	var block objc.Block
+	block = objc.NewBlock(func(_ objc.Block, response objc.ID) {
+		defer block.Release()
 		callback(response)
 	})
-	defer block.Release()
 
 	objc.Send[objc.ID](d.id, objc.Sel("sendAccessibilityRequestAsync:completionQueue:completionHandler:"),
-		request, queue, unsafe.Pointer(block))
+		request, queue, block)
 }
 
 // FindDeviceByUDID finds a device by its UDID.
