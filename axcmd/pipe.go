@@ -1,38 +1,9 @@
-package main
-
-// AX pipeline mini-language
-//
-// Syntax: ax pipe <stage> [args] // <stage> [args] // ...
-//
-// Stages are separated by "//" to avoid conflict with shell pipes.
-//
-// Stages that produce a context:
-//   app <bundle-id|pid>          → *Application
-//   window [title-contains]      → *Element (first matching window)
-//   windows                      → []*Element
-//   find [--role R] [--title T]  → []*Element
-//   children                     → []*Element
-//   focus                        → *Element
-//   first                        → *Element (first of list)
-//
-// Action stages (terminate the pipeline):
-//   tree [--depth N]             → print tree
-//   click                        → click focused element
-//   type <text>                  → type text into focused element
-//   attr <name>                  → print attribute
-//   click-menu <A->B->C>         → click menu path (arrow-separated)
-//   list                         → print elements
-//   json                         → print as JSON
-//
-// Example:
-//   ax pipe app com.apple.dt.Xcode // window // click-menu 'File->New->Target...'
-//   ax pipe app Xcode // find --role AXButton // list
-//   ax pipe app Xcode // focus // attr AXTitle
+package axcmd
 
 import (
 	"encoding/json"
 	"fmt"
-	"os"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -44,8 +15,9 @@ import (
 // pipeContext holds the current state as the pipeline executes.
 type pipeContext struct {
 	app      *axuiautomation.Application
-	element  *axuiautomation.Element   // single element focus
-	elements []*axuiautomation.Element // list focus
+	element  *axuiautomation.Element
+	elements []*axuiautomation.Element
+	out      io.Writer
 }
 
 func (pc *pipeContext) close() {
@@ -54,7 +26,6 @@ func (pc *pipeContext) close() {
 	}
 }
 
-// stagesAfterContext returns the valid next stages given the current context type.
 func stagesAfterContext(pc *pipeContext) []string {
 	if pc == nil || pc.app == nil {
 		return []string{"app"}
@@ -69,25 +40,20 @@ func stagesAfterContext(pc *pipeContext) []string {
 	return base
 }
 
-// terminalStages are pipeline stages that produce output (rather than context).
 var terminalStages = map[string]bool{
 	".": true, "tree": true, "list": true, "json": true,
 	"click": true, "type": true, "attr": true, "click-menu": true,
 }
 
-// parseAndExecutePipeline parses and runs the pipeline string.
-// If the last stage is navigational (not terminal), it prints a default
-// text representation of whatever the pipeline resolved to.
-func parseAndExecutePipeline(expr string) error {
+func parseAndExecutePipeline(w io.Writer, expr string) error {
 	stages := splitPipelineExec(expr)
 	if len(stages) == 0 {
 		return fmt.Errorf("empty pipeline")
 	}
 
-	pc := &pipeContext{}
+	pc := &pipeContext{out: w}
 	defer pc.close()
 
-	// Spin the run loop once so AX IPC replies are delivered in this CLI process.
 	axuiautomation.SpinRunLoop(200 * time.Millisecond)
 
 	var lastCmd string
@@ -108,21 +74,20 @@ func parseAndExecutePipeline(expr string) error {
 	return nil
 }
 
-// printContext prints a human-readable summary of the current pipeline context.
 func printContext(pc *pipeContext) {
 	switch {
 	case len(pc.elements) > 0:
 		for i, e := range pc.elements {
-			printElement(i, e)
+			printElement(pc.out, i, e)
 		}
 	case pc.element != nil:
-		printElement(-1, pc.element)
+		printElement(pc.out, -1, pc.element)
 	case pc.app != nil:
-		fmt.Printf("app pid=%d bundle=%q\n", pc.app.PID(), pc.app.BundleID())
+		fmt.Fprintf(pc.out, "app pid=%d bundle=%q\n", pc.app.PID(), pc.app.BundleID())
 	}
 }
 
-func printElement(idx int, e *axuiautomation.Element) {
+func printElement(w io.Writer, idx int, e *axuiautomation.Element) {
 	role := e.Role()
 	title := e.Title()
 	val := e.Value()
@@ -137,10 +102,9 @@ func printElement(idx int, e *axuiautomation.Element) {
 	if val != "" && val != title {
 		parts = append(parts, fmt.Sprintf("= %q", val))
 	}
-	fmt.Println(strings.Join(parts, " "))
+	fmt.Fprintln(w, strings.Join(parts, " "))
 }
 
-// splitPipelineExec splits on | and trims all stages (for execution).
 func splitPipelineExec(s string) []string {
 	stages := splitPipeline(s)
 	for i, st := range stages {
@@ -149,8 +113,6 @@ func splitPipelineExec(s string) []string {
 	return stages
 }
 
-// splitPipeline splits on "//" separators but not inside quotes.
-// The last stage is NOT trimmed so completion can detect trailing spaces.
 func splitPipeline(s string) []string {
 	var stages []string
 	var cur strings.Builder
@@ -165,20 +127,17 @@ func splitPipeline(s string) []string {
 		case ch == '/' && !inQ && i+1 < len(runes) && runes[i+1] == '/':
 			stages = append(stages, strings.TrimSpace(cur.String()))
 			cur.Reset()
-			i++ // skip second /
+			i++
 		default:
 			cur.WriteRune(ch)
 		}
 	}
-	// Keep the last stage as-is (don't TrimSpace) so callers can detect
-	// whether the user typed a trailing space (meaning: next arg expected).
 	if last := cur.String(); strings.TrimSpace(last) != "" || strings.HasSuffix(last, " ") {
 		stages = append(stages, last)
 	}
 	return stages
 }
 
-// tokenize splits a stage into tokens, respecting quotes.
 func tokenize(s string) []string {
 	var tokens []string
 	var cur strings.Builder
@@ -318,7 +277,7 @@ func execStage(pc *pipeContext, parts []string) error {
 		if err := el.Click(); err != nil {
 			return err
 		}
-		fmt.Printf("clicked %s %q\n", el.Role(), el.Title())
+		fmt.Fprintf(pc.out, "clicked %s %q\n", el.Role(), el.Title())
 
 	case "type":
 		if len(args) == 0 {
@@ -331,7 +290,7 @@ func execStage(pc *pipeContext, parts []string) error {
 		if err := el.TypeText(strings.Join(args, " ")); err != nil {
 			return err
 		}
-		fmt.Printf("typed %q into %s\n", strings.Join(args, " "), el.Role())
+		fmt.Fprintf(pc.out, "typed %q into %s\n", strings.Join(args, " "), el.Role())
 
 	case "attr":
 		if len(args) == 0 {
@@ -354,7 +313,7 @@ func execStage(pc *pipeContext, parts []string) error {
 		default:
 			return fmt.Errorf("attr: unknown attribute %q", args[0])
 		}
-		fmt.Println(val)
+		fmt.Fprintln(pc.out, val)
 
 	case "click-menu":
 		if pc.app == nil {
@@ -363,7 +322,6 @@ func execStage(pc *pipeContext, parts []string) error {
 		if len(args) == 0 {
 			return fmt.Errorf("click-menu: requires menu path (e.g. 'File->New->Target')")
 		}
-		// Support both -> and space-separated args as path segments.
 		var path []string
 		if strings.Contains(args[0], "->") {
 			path = strings.Split(args[0], "->")
@@ -373,7 +331,7 @@ func execStage(pc *pipeContext, parts []string) error {
 		if err := pc.app.ClickMenuItem(path); err != nil {
 			return err
 		}
-		fmt.Printf("clicked menu: %s\n", strings.Join(path, " > "))
+		fmt.Fprintf(pc.out, "clicked menu: %s\n", strings.Join(path, " > "))
 
 	case "tree":
 		root := pc.element
@@ -394,7 +352,7 @@ func execStage(pc *pipeContext, parts []string) error {
 				}
 			}
 		}
-		printTree(root, 0, depth)
+		printTree(pc.out, root, 0, depth)
 
 	case ".":
 		printContext(pc)
@@ -405,7 +363,7 @@ func execStage(pc *pipeContext, parts []string) error {
 			els = []*axuiautomation.Element{pc.element}
 		}
 		for i, e := range els {
-			fmt.Printf("[%d] %s %q\n", i, e.Role(), e.Title())
+			fmt.Fprintf(pc.out, "[%d] %s %q\n", i, e.Role(), e.Title())
 		}
 
 	case "json":
@@ -421,7 +379,7 @@ func execStage(pc *pipeContext, parts []string) error {
 		} else {
 			out = map[string]any{}
 		}
-		return json.NewEncoder(os.Stdout).Encode(out)
+		return json.NewEncoder(pc.out).Encode(out)
 
 	default:
 		return fmt.Errorf("unknown stage %q", cmd)
@@ -429,23 +387,14 @@ func execStage(pc *pipeContext, parts []string) error {
 	return nil
 }
 
-// completePipeline provides shell completion for the pipeline expression.
-// cobra passes already-completed words in args and the word being typed in
-// toComplete, so we reconstruct the full expression and delegate to the
-// single-string completer.
 func completePipeline(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	return completePipelineWords(args, toComplete)
 }
 
-// completePipelineWords is the real completion engine, called with cobra's
-// args (already-complete words) and toComplete (current word being typed).
 func completePipelineWords(args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	// Reconstruct everything typed so far (completed args + partial word).
 	allWords := append(args, toComplete)
 
-	// Split into pipeline stages. The last stage contains the partial word.
-	// We split on "//" tokens in allWords.
-	var stages [][]string // each stage is a slice of words
+	var stages [][]string
 	cur := []string{}
 	for _, w := range allWords {
 		if w == "//" {
@@ -457,8 +406,7 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 	}
 	stages = append(stages, cur)
 
-	// Execute all but the last stage to build context.
-	pc := &pipeContext{}
+	pc := &pipeContext{out: io.Discard}
 	defer pc.close()
 	for _, stage := range stages[:len(stages)-1] {
 		if len(stage) == 0 {
@@ -469,12 +417,7 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 
 	lastStage := stages[len(stages)-1]
 
-	// Determine what we're completing.
-	// lastStage[0..n-1] are committed words in this stage; toComplete is the partial.
-
-	// If the last stage is empty or only has "|" context, suggest stage names.
 	if len(lastStage) == 0 || (len(lastStage) == 1 && toComplete == lastStage[0]) {
-		// Completing the stage name.
 		partial := ""
 		if len(lastStage) == 1 {
 			partial = lastStage[0]
@@ -489,7 +432,6 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 	}
 
 	stageName := lastStage[0]
-	// stageArgs are the committed args within this stage (not including toComplete).
 	stageArgs := lastStage[1:]
 	if len(stageArgs) > 0 && stageArgs[len(stageArgs)-1] == toComplete {
 		stageArgs = stageArgs[:len(stageArgs)-1]
@@ -497,7 +439,6 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 
 	switch stageName {
 	case "app":
-		// If the app argument is already provided, suggest // separator.
 		if len(stageArgs) >= 1 && strings.HasPrefix("//", toComplete) {
 			return []string{"//"}, cobra.ShellCompDirectiveNoFileComp
 		}
@@ -505,7 +446,6 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 		return ids, cobra.ShellCompDirectiveNoFileComp
 
 	case "window":
-		// If already has an arg, suggest // separator.
 		if len(stageArgs) >= 1 && strings.HasPrefix("//", toComplete) {
 			return []string{"//"}, cobra.ShellCompDirectiveNoFileComp
 		}
@@ -521,11 +461,9 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 		}
 
 	case "find":
-		// If previous arg was --role, complete role names.
 		if len(stageArgs) > 0 && (stageArgs[len(stageArgs)-1] == "--role" || stageArgs[len(stageArgs)-1] == "-r") {
 			return completeRoles(nil, nil, toComplete)
 		}
-		// Otherwise suggest flags.
 		flags := []string{"--role", "--title", "--contains"}
 		var out []string
 		for _, f := range flags {
@@ -566,7 +504,6 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 		}
 
 	case ".", "tree", "list", "json", "click", "focus", "children", "windows", "first":
-		// These stages take no args; suggest // to add the next stage.
 		if strings.HasPrefix("//", toComplete) {
 			return []string{"//"}, cobra.ShellCompDirectiveNoFileComp
 		}
@@ -576,10 +513,12 @@ func completePipelineWords(args []string, toComplete string) ([]string, cobra.Sh
 	return nil, cobra.ShellCompDirectiveNoFileComp
 }
 
-var pipeCmd = &cobra.Command{
-	Use:   "pipe <stage> [args] [// <stage> [args]]...",
-	Short: "Run a pipeline expression (e.g. app Xcode // window // list)",
-	Long: `Execute a pipeline of AX navigation stages separated by //.
+// NewPipeCommand returns a Cobra command that executes an AX pipeline expression.
+func NewPipeCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "pipe <stage> [args] [// <stage> [args]]...",
+		Short: "Run a pipeline expression (e.g. app Xcode // window // list)",
+		Long: `Execute a pipeline of AX navigation stages separated by //.
 
 Stages:
   app <bundle-id|pid>              open an application
@@ -603,13 +542,10 @@ Examples:
   ax pipe app com.apple.dt.Xcode // window // click-menu 'File->New->Target...'
   ax pipe app Xcode // find --role AXButton // list
   ax pipe app Finder // focus // attr AXTitle`,
-	Args:              cobra.ArbitraryArgs,
-	ValidArgsFunction: completePipeline,
-	RunE: func(cmd *cobra.Command, args []string) error {
-		return parseAndExecutePipeline(strings.Join(args, " "))
-	},
-}
-
-func init() {
-	rootCmd.AddCommand(pipeCmd)
+		Args:              cobra.ArbitraryArgs,
+		ValidArgsFunction: completePipeline,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return parseAndExecutePipeline(cmd.OutOrStdout(), strings.Join(args, " "))
+		},
+	}
 }
