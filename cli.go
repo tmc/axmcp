@@ -194,12 +194,36 @@ func NewCommand(opts ...CommandOption) (*cobra.Command, error) {
 	root := &cobra.Command{
 		Use:   use,
 		Short: "Accessibility automation CLI",
-		PersistentPreRun: func(cmd *cobra.Command, args []string) {
-			axengine.SetCLIVisibility(visibility, visibilityDelay)
-		},
 	}
 	root.PersistentFlags().BoolVar(&visibility, "visibility", true, "keep the CLI alive briefly so visual feedback is perceptible")
 	root.PersistentFlags().DurationVar(&visibilityDelay, "visibility-delay", axengine.DefaultCLIVisibilityDelay, "how long to linger after visual feedback before exiting")
+	var attachVisibilitySync func(*cobra.Command)
+	attachVisibilitySync = func(c *cobra.Command) {
+		if len(c.Commands()) > 0 {
+			for _, child := range c.Commands() {
+				attachVisibilitySync(child)
+			}
+			return
+		}
+		if c.PreRunE != nil {
+			prev := c.PreRunE
+			c.PreRunE = func(cmd *cobra.Command, args []string) error {
+				axengine.SetCLIVisibility(visibility, visibilityDelay)
+				return prev(cmd, args)
+			}
+			return
+		}
+		prev := c.PreRun
+		c.PreRun = func(cmd *cobra.Command, args []string) {
+			axengine.SetCLIVisibility(visibility, visibilityDelay)
+			if prev != nil {
+				prev(cmd, args)
+			}
+		}
+	}
+	for _, c := range cmds {
+		attachVisibilitySync(c)
+	}
 	root.AddCommand(cmds...)
 	return root, nil
 }

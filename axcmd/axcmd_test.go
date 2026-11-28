@@ -28,7 +28,7 @@ func TestResolveCommands(t *testing.T) {
 			name: "deduplicate and exclude",
 			opts: []axcmd.Option{
 				axcmd.WithCommands(axcmd.CommandApps, axcmd.CommandTree, axcmd.CommandApps),
-				axcmd.WithExclude(axcmd.CommandTree),
+				axcmd.WithExcludeCommands(axcmd.CommandTree),
 			},
 			want: []axcmd.Command{axcmd.CommandApps},
 		},
@@ -44,7 +44,7 @@ func TestResolveCommands(t *testing.T) {
 		},
 		{
 			name:    "unknown exclude",
-			opts:    []axcmd.Option{axcmd.WithExclude("bogus")},
+			opts:    []axcmd.Option{axcmd.WithExcludeCommands("bogus")},
 			wantErr: true,
 		},
 	}

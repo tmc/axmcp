@@ -461,48 +461,12 @@ func registerAXApps(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_apps",
 		Description: "List running macOS applications with their bundle IDs and PIDs",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, _ axAppsInput) (*mcp.CallToolResult, any, error) {
-		out, err := exec.Command("lsappinfo", "list").Output()
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ axAppsInput) (*mcp.CallToolResult, any, error) {
+		out, err := exec.CommandContext(ctx, "lsappinfo", "list").Output()
 		if err != nil {
 			return nil, nil, fmt.Errorf("lsappinfo: %w", err)
 		}
-		type appInfo struct {
-			Name     string
-			BundleID string
-			PID      int
-		}
-		var apps []appInfo
-		var cur appInfo
-		for _, line := range strings.Split(string(out), "\n") {
-			line = strings.TrimSpace(line)
-			if strings.Contains(line, ") \"") && strings.Contains(line, "ASN:") {
-				if cur.BundleID != "" {
-					apps = append(apps, cur)
-				}
-				cur = appInfo{}
-				s := line[strings.Index(line, "\"")+1:]
-				cur.Name = s[:strings.Index(s, "\"")]
-			} else if strings.HasPrefix(line, "bundleID=") {
-				id := strings.Trim(strings.TrimPrefix(line, "bundleID="), `"`)
-				if id != "[ NULL ]" {
-					cur.BundleID = id
-				}
-			} else if strings.HasPrefix(line, "pid = ") {
-				rest := strings.TrimPrefix(line, "pid = ")
-				if i := strings.IndexAny(rest, " \t"); i > 0 {
-					rest = rest[:i]
-				}
-				cur.PID, _ = strconv.Atoi(rest)
-			}
-		}
-		if cur.BundleID != "" {
-			apps = append(apps, cur)
-		}
-		var buf bytes.Buffer
-		for _, a := range apps {
-			fmt.Fprintf(&buf, "%-45s  pid=%-6d  %s\n", a.BundleID, a.PID, a.Name)
-		}
-		return textResult(buf.String()), nil, nil
+		return textResult(string(parseAppsTable(out))), nil, nil
 	})
 }
 

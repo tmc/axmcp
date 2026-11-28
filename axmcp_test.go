@@ -204,3 +204,36 @@ func TestEmbedCLICommandSetOut(t *testing.T) {
 		t.Fatalf("captured output is not valid JSON: %v\noutput: %q", err, out.String())
 	}
 }
+
+func TestEmbedCLICommandPreservesHostPersistentPreRun(t *testing.T) {
+	var hostPreRunCalled bool
+	host := &cobra.Command{
+		Use: "mycli",
+		PersistentPreRun: func(cmd *cobra.Command, args []string) {
+			hostPreRunCalled = true
+		},
+	}
+	sub, err := axmcp.NewCommand(
+		axmcp.WithUse("ax"),
+		axmcp.WithCommands(axmcp.CommandPermissions),
+	)
+	if err != nil {
+		t.Fatalf("NewCommand: %v", err)
+	}
+	if sub.PersistentPreRun != nil || sub.PersistentPreRunE != nil {
+		t.Fatal("NewCommand set PersistentPreRun/PersistentPreRunE, which shadows host hooks")
+	}
+	host.AddCommand(sub)
+
+	var out, errOut bytes.Buffer
+	host.SetOut(&out)
+	host.SetErr(&errOut)
+	host.SetArgs([]string{"ax", "permissions", "status", "--visibility=false"})
+
+	if err := host.Execute(); err != nil {
+		t.Fatalf("Execute() err = %v (stderr=%q)", err, errOut.String())
+	}
+	if !hostPreRunCalled {
+		t.Fatal("host PersistentPreRun was not called")
+	}
+}

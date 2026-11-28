@@ -153,15 +153,15 @@ type ocrOptions struct {
 	Region *ocrRegion
 }
 
-// ErrInvalidRegion indicates that an OCR region of interest is empty or lies
+// InvalidRegionError indicates that an OCR region of interest is empty or lies
 // outside the captured image.
-type ErrInvalidRegion struct {
+type InvalidRegionError struct {
 	Region ocrRegion
 	ImgW   int
 	ImgH   int
 }
 
-func (e *ErrInvalidRegion) Error() string {
+func (e *InvalidRegionError) Error() string {
 	if e.Region.W <= 0 || e.Region.H <= 0 {
 		return fmt.Sprintf("region %d,%d %dx%d is empty", e.Region.X, e.Region.Y, e.Region.W, e.Region.H)
 	}
@@ -169,9 +169,9 @@ func (e *ErrInvalidRegion) Error() string {
 		e.Region.X, e.Region.Y, e.Region.W, e.Region.H, e.ImgW, e.ImgH)
 }
 
-// isInvalidRegionErr reports whether err is an ErrInvalidRegion or wraps one.
+// isInvalidRegionErr reports whether err is an InvalidRegionError or wraps one.
 func isInvalidRegionErr(err error) bool {
-	var e *ErrInvalidRegion
+	var e *InvalidRegionError
 	return errors.As(err, &e)
 }
 
@@ -182,7 +182,7 @@ func validateOCRRegion(roi *ocrRegion, imgW, imgH int) error {
 		return nil
 	}
 	if roi.W <= 0 || roi.H <= 0 || roi.X < 0 || roi.Y < 0 || roi.X >= imgW || roi.Y >= imgH || roi.X+roi.W > imgW || roi.Y+roi.H > imgH {
-		return &ErrInvalidRegion{
+		return &InvalidRegionError{
 			Region: *roi,
 			ImgW:   imgW,
 			ImgH:   imgH,

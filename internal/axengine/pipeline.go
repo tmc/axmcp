@@ -2,7 +2,7 @@ package axengine
 
 // AX pipeline execution for axmcp.
 //
-// This mirrors cmd/ax/pipe.go but writes output to a strings.Builder
+// This mirrors axcmd/pipe.go but writes output to a strings.Builder
 // so the MCP tool can return it as a string rather than printing to stdout.
 
 import (

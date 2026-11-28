@@ -145,8 +145,11 @@ func parseAppsTable(lsout []byte) []byte {
 				apps = append(apps, cur)
 			}
 			cur = entry{}
-			s := line[strings.Index(line, "\"")+1:]
-			cur.name = s[:strings.Index(s, "\"")]
+			if _, after, ok := strings.Cut(line, `"`); ok {
+				if name, _, ok := strings.Cut(after, `"`); ok {
+					cur.name = name
+				}
+			}
 		} else if strings.HasPrefix(line, "bundleID=") {
 			id := strings.Trim(strings.TrimPrefix(line, "bundleID="), `"`)
 			if id != "[ NULL ]" {

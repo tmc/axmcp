@@ -157,7 +157,7 @@ func captureOCRScope(appName, window, contains, role string, opts ocrOptions) (*
 		windowCapture, ocrErr := ocrWindowCapture(appName, window, opts)
 		if ocrErr != nil {
 			capture.Close()
-			return nil, fmt.Errorf("%v (AX fallback: %v)", ocrErr, err)
+			return nil, fmt.Errorf("%w (AX fallback: %w)", ocrErr, err)
 		}
 		capture.target = app.Root()
 		capture.desc = describeCapturedWindow(appName, windowCapture.win)
@@ -561,7 +561,7 @@ When find matches only part of an OCR block — Vision fuses adjacent labels suc
 
 		selection, err := selectOCRMatch(capture.result, args.Find, args.Match)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s in %s", err, capture.desc)
+			return nil, nil, fmt.Errorf("%w in %s", err, capture.desc)
 		}
 		if humanHighlightEnabled() {
 			_, _ = highlightOCRMatches(capture, []ocrResult{selection.match}, highlightDuration)
@@ -610,7 +610,7 @@ When find matches only part of an OCR block the pointer lands on the matched spa
 
 		selection, err := selectOCRMatch(capture.result, args.Find, args.Match)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s in %s", err, capture.desc)
+			return nil, nil, fmt.Errorf("%w in %s", err, capture.desc)
 		}
 		x, y, pointNote := ocrActionPoint(selection.match, args.Find, args.XOffset, args.YOffset)
 		summary, resolutionNote, err := performOCRHover(capture, selection.match, x, y)

@@ -104,7 +104,7 @@ func performOCRDiffAction(capture *ocrCapture, args axOCRActionDiffInput, action
 		}
 		selection, err := selectOCRMatch(capture.result, find, args.Match)
 		if err != nil {
-			return "", "", "", fmt.Errorf("%s in %s", err, capture.desc)
+			return "", "", "", fmt.Errorf("%w in %s", err, capture.desc)
 		}
 		x, y, pointNote := ocrMatchPoint(selection.match, find)
 		resolved := selection.resolved

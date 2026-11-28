@@ -85,8 +85,8 @@ func WithCommands(cmds ...Command) Option {
 	}
 }
 
-// WithExclude omits the named commands from the returned set.
-func WithExclude(cmds ...Command) Option {
+// WithExcludeCommands omits the named commands from the returned set.
+func WithExcludeCommands(cmds ...Command) Option {
 	return func(c *config) {
 		if c.exclude == nil {
 			c.exclude = make(map[Command]bool, len(cmds))
@@ -343,8 +343,11 @@ func NewAppsCommand() *cobra.Command {
 						apps = append(apps, cur)
 					}
 					cur = appInfo{}
-					s := line[strings.Index(line, "\"")+1:]
-					cur.Name = s[:strings.Index(s, "\"")]
+					if _, after, ok := strings.Cut(line, `"`); ok {
+						if name, _, ok := strings.Cut(after, `"`); ok {
+							cur.Name = name
+						}
+					}
 				} else if strings.HasPrefix(line, "bundleID=") {
 					id := strings.Trim(strings.TrimPrefix(line, "bundleID="), `"`)
 					if id != "[ NULL ]" {

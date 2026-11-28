@@ -71,9 +71,16 @@ func CaptureWindowByName(appName string) ([]byte, error) {
 	return captureWindowByName(appName)
 }
 
-// WriteScreenshot writes png bytes to out (or a timestamped file if out is empty).
+// WriteScreenshot writes png bytes to out (or a timestamped file if out is empty)
+// and reports the saved path to os.Stdout.
 func WriteScreenshot(out string, png []byte) error {
-	return writeScreenshotTo(os.Stdout, out, png)
+	return WriteScreenshotTo(os.Stdout, out, png)
+}
+
+// WriteScreenshotTo writes png bytes to out (or a timestamped file if out is empty)
+// and reports the saved path to w.
+func WriteScreenshotTo(w io.Writer, out string, png []byte) error {
+	return writeScreenshotTo(w, out, png)
 }
 
 // RunAppshotCLI executes the appshot subcommand directly with args and streams.
