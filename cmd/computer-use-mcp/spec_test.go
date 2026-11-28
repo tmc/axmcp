@@ -292,7 +292,7 @@ func TestStateForActionRejectionReleasesLease(t *testing.T) {
 				lease.Close()
 				t.Fatal("invalid action accepted")
 			}
-			if err := rt.sessions.InvalidateSession(state.SessionID); err != nil {
+			if err := rt.sessions.Invalidate(state.SessionID); err != nil {
 				t.Fatal(err)
 			}
 			if !snapshot.closed {

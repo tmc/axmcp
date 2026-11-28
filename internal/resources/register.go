@@ -174,7 +174,7 @@ func registerAppResources(s *mcp.Server) {
 		}
 		bundleID := uri[13 : len(uri)-5]
 
-		logs, err := simctl.GetAppLogs(ctx, "booted", bundleID, "5m")
+		logs, err := simctl.AppLogs(ctx, "booted", bundleID, "5m")
 		if err != nil {
 			return nil, err
 		}

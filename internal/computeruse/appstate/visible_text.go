@@ -5,29 +5,10 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/ebitengine/purego"
 	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
-
-var copyParameterizedAttribute func(uintptr, uintptr, uintptr, *uintptr) int32
-var contextCFTypeID func(uintptr) uintptr
-var contextAXValueTypeID func() uintptr
-var contextAXValueType func(uintptr) int32
-
-func init() {
-	lib, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
-	if err == nil {
-		purego.RegisterLibFunc(&copyParameterizedAttribute, lib, "AXUIElementCopyParameterizedAttributeValue")
-		purego.RegisterLibFunc(&contextAXValueTypeID, lib, "AXValueGetTypeID")
-		purego.RegisterLibFunc(&contextAXValueType, lib, "AXValueGetType")
-		cf, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
-		if err == nil {
-			purego.RegisterLibFunc(&contextCFTypeID, cf, "CFGetTypeID")
-		}
-	}
-}
 
 // visibleText never falls back to the aggregate document value. Unsupported or
 // excessive advertised ranges are omitted rather than read behind the viewport.
@@ -40,6 +21,7 @@ func visibleText(readRange func() (int, int, bool), read func(int, int) string) 
 }
 
 func visibleElementText(ctx context.Context, el *axuiautomation.Element) string {
+	loadAXBindings()
 	if copyParameterizedAttribute == nil || contextCFTypeID == nil || contextAXValueTypeID == nil || contextAXValueType == nil {
 		return ""
 	}

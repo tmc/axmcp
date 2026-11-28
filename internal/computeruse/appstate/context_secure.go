@@ -14,6 +14,7 @@ func contextSecureTextField(role, subrole string) bool {
 
 // contextElementSecureMask never converts an arbitrary secure value to text.
 func contextElementSecureMask(el *axuiautomation.Element) string {
+	loadAXBindings()
 	if el == nil || contextCFTypeID == nil {
 		return ""
 	}
@@ -32,6 +33,7 @@ func contextElementSecureMask(el *axuiautomation.Element) string {
 }
 
 func contextSecureMask(value uintptr) string {
+	loadAXBindings()
 	if value == 0 || contextCFTypeID == nil || contextCFTypeID(value) != uintptr(corefoundation.CFStringGetTypeID()) {
 		return ""
 	}

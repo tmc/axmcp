@@ -154,8 +154,8 @@ func SetAppearance(ctx context.Context, udid, appearance string) error {
 	return cmd.Run()
 }
 
-// GetOrientation returns the device orientation (portrait/landscape) by inspecting screenshot dimensions.
-func GetOrientation(ctx context.Context, udid string) (string, error) {
+// Orientation returns the device orientation (portrait/landscape) by inspecting screenshot dimensions.
+func Orientation(ctx context.Context, udid string) (string, error) {
 	// Use temp file because stdout capture might send mixed output or fail
 	f, err := os.CreateTemp("", "screenshot-*.png")
 	if err != nil {
@@ -188,11 +188,11 @@ func GetOrientation(ctx context.Context, udid string) (string, error) {
 	return "portrait", nil
 }
 
-// GetAppLogs captures recent logs for a process or subsystem
+// AppLogs captures recent logs for a process or subsystem
 // udid: target simulator
 // query: can be a bundle ID or process name. We'll search both predicate `process like "query" OR subsystem == "query"`
 // duration: parsed duration string (e.g. "5m") for `log show --last`
-func GetAppLogs(ctx context.Context, udid, query, duration string) (string, error) {
+func AppLogs(ctx context.Context, udid, query, duration string) (string, error) {
 	if duration == "" {
 		duration = "5m"
 	}
@@ -389,9 +389,9 @@ func SetPrivacy(ctx context.Context, udid, action, service, bundleID string) err
 	return nil
 }
 
-// GetAppContainer gets the path to an app's container.
+// AppContainer gets the path to an app's container.
 // containerType: "app", "data", "groups", "sile"
-func GetAppContainer(ctx context.Context, udid, bundleID, containerType string) (string, error) {
+func AppContainer(ctx context.Context, udid, bundleID, containerType string) (string, error) {
 	if containerType == "" {
 		containerType = "data"
 	}

@@ -41,7 +41,7 @@ func registerDiscoverProjects(s *mcp.Server) {
 
 		result := []map[string]interface{}{}
 		for _, p := range projects {
-			schemes, _ := p.GetSchemes(ctx)
+			schemes, _ := p.Schemes(ctx)
 			result = append(result, map[string]interface{}{
 				"path":    p.Path,
 				"name":    p.Name,
@@ -88,7 +88,7 @@ func registerListSchemes(s *mcp.Server) {
 				},
 			}, ListSchemesOutput{Schemes: []string{}}, nil
 		}
-		schemes, err := p.GetSchemes(ctx)
+		schemes, err := p.Schemes(ctx)
 		if err != nil {
 			return &mcp.CallToolResult{
 				IsError: true,

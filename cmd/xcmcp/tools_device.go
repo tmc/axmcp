@@ -140,7 +140,7 @@ func registerDeviceTools(s *mcp.Server) {
 		Name:        "get_device_orientation",
 		Description: "Get device orientation",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct{}) (*mcp.CallToolResult, map[string]interface{}, error) {
-		val, err := simctl.GetOrientation(ctx, "booted")
+		val, err := simctl.Orientation(ctx, "booted")
 		if err != nil {
 			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil, nil
 		}

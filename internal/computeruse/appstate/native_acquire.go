@@ -473,6 +473,7 @@ func (a *nativeAcquire) copyFacts(ctx context.Context, facts map[string]nativeAc
 // The constructor's outer call reservation covers names/value; timeout is an
 // additional charged AX call. Flags/rows/children require their qualified owners.
 func nativeAcquireAX(l *nativeLease, lib *cfhandle.Library, ax *nativeAXFunctions) (nativeAcquireFunctions, error) {
+	loadAXBindings()
 	if l == nil || lib == nil || ax == nil || ax.names == nil || ax.value == nil || ax.timeout == nil {
 		return nativeAcquireFunctions{}, ErrContextTreeUnavailable
 	}
@@ -644,6 +645,7 @@ func (a *nativeAcquire) dateCopy(ctx context.Context, ref uintptr) (uintptr, int
 // dateScalar consumes the original producer anew for each constructor. Live
 // components are transient: neither their raw object nor formatted text is memoized.
 func (a *nativeAcquire) dateScalar(ctx context.Context, ref uintptr, p nativeLeaseProducer, facts map[string]nativeAcquireFact) (out contextScalar, err error) {
+	loadAXBindings()
 	defer func() {
 		if e := a.lease.check(ctx); e != nil {
 			out, err = contextScalar{}, e

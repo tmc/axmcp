@@ -3,6 +3,7 @@ package xcodebuild
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -150,6 +151,15 @@ func runXcodebuild(ctx context.Context, action string, opts BuildOptions) (*Buil
 			result.Errors = []string{"build failed with unknown error (check output)"}
 		}
 		result.Diagnostics.ErrorCount = len(result.Errors)
+	}
+
+	if err := ctx.Err(); err != nil {
+		result.Success = false
+		return result, err
+	}
+	var exitErr *exec.ExitError
+	if err != nil && !errors.As(err, &exitErr) {
+		return result, fmt.Errorf("xcodebuild %s: %w", action, err)
 	}
 
 	return result, nil

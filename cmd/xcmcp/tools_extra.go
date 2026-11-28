@@ -28,7 +28,7 @@ func registerExtraTools(s *mcp.Server) {
 		if udid == "" {
 			udid = "booted"
 		}
-		path, err := simctl.GetAppContainer(ctx, udid, args.BundleID, args.ContainerType)
+		path, err := simctl.AppContainer(ctx, udid, args.BundleID, args.ContainerType)
 		if err != nil {
 			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, AppContainerOutput{}, nil
 		}

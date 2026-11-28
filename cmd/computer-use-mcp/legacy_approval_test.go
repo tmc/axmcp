@@ -65,7 +65,7 @@ func TestLegacyActionRejectsCrossProcessRevocation(t *testing.T) {
 	if !strings.Contains(err.Error(), "approval required") {
 		t.Fatalf("unexpected rejection: %v", err)
 	}
-	if err := rt.sessions.InvalidateSession(state.SessionID); err != nil {
+	if err := rt.sessions.Invalidate(state.SessionID); err != nil {
 		t.Fatal(err)
 	}
 	if !snapshot.closed {

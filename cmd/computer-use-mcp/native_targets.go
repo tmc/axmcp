@@ -140,7 +140,7 @@ func (r *nativeRunner) releaseTarget(owner *mcp.ServerSession, id string) bool {
 	}
 	if old := r.observation; old != nil && old.handle == id && old.owner == owner {
 		r.observation = nil
-		_ = r.store.InvalidateSession(old.output.SessionID)
+		_ = r.store.Invalidate(old.output.SessionID)
 	}
 	_ = target.windows.Close()
 	return true

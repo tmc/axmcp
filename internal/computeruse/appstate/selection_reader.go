@@ -14,6 +14,7 @@ var selectionCopyAttribute = axuiautomation.AXUIElementCopyAttributeValue
 
 // selectionAttribute preserves native failure classes for selection reads only.
 func selectionAttribute(ctx context.Context, ref uintptr, name string, parameter uintptr, lib *cfhandle.Library) (uintptr, error) {
+	loadAXBindings()
 	if err := webBoundReference(ctx, ref); err != nil {
 		return 0, err
 	}
@@ -59,6 +60,7 @@ func selectionText(ctx context.Context, read func(string) (uintptr, error), para
 }
 
 func selectionRead(ctx context.Context, read func(string) (uintptr, error), parameter func(string, uintptr) (uintptr, error), lib *cfhandle.Library) (string, error) {
+	loadAXBindings()
 	call := func(name string, input uintptr) (uintptr, error) {
 		if err := ctx.Err(); err != nil {
 			return 0, err
@@ -140,6 +142,7 @@ func selectionRead(ctx context.Context, read func(string) (uintptr, error), para
 }
 
 func selectionString(value uintptr) (string, int, error) {
+	loadAXBindings()
 	if value == 0 {
 		return "", 0, nil
 	}

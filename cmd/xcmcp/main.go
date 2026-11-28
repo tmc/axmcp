@@ -14,8 +14,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/axmcp/internal/buildversion"
+	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/axmcp/internal/resources"
 	"github.com/tmc/axmcp/internal/ui"
+	"github.com/tmc/axmcp/internal/ui/permissions"
 	"github.com/tmc/macgo"
 )
 
@@ -63,6 +65,8 @@ func main() {
 		WithPermissions(macgo.Accessibility).
 		WithAdHocSign()
 	cfg.BundleID = "dev.tmc.xcmcp"
+	cfg = macsigning.Configure(cfg)
+	permissions.ConfigureIdentity("xcmcp", cfg.BundleID)
 	ui.ConfigureIdentity("xcmcp", cfg.BundleID)
 	// ForceDirectExecution removed to allow Macgo to manage the App Bundle for TCC
 

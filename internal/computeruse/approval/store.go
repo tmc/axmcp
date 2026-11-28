@@ -18,13 +18,13 @@ const defaultFileName = "approvals.json"
 var (
 	// ErrBundleIDRequired reports a missing bundle ID.
 	ErrBundleIDRequired = errors.New("bundle id required")
-	// ErrApprovalDenied reports an explicit denial.
-	ErrApprovalDenied = errors.New("approval denied")
-	// ErrApprovalCanceled reports a canceled approval request.
-	ErrApprovalCanceled = errors.New("approval canceled")
-	// ErrApprovalPersistenceFailed reports a failed or unconfirmed write. It does
+	// ErrDenied reports an explicit denial.
+	ErrDenied = errors.New("approval denied")
+	// ErrCanceled reports a canceled approval request.
+	ErrCanceled = errors.New("approval canceled")
+	// ErrPersistenceFailed reports a failed or unconfirmed write. It does
 	// not imply a session grant. A failure after rename may leave the change visible.
-	ErrApprovalPersistenceFailed = errors.New("approval persistence failed")
+	ErrPersistenceFailed = errors.New("approval persistence failed")
 )
 
 // Store manages app-control approvals. A Store is safe for concurrent use.
@@ -61,23 +61,12 @@ type approvalRecord struct {
 var _ computeruse.ApprovalStore = (*Store)(nil)
 
 // New returns a store backed by the default application-support path.
-func New() (*Store, error) { return NewStore() }
-
-// NewStore returns a store backed by the default application-support path.
-// One optional path overrides the default; an empty path disables persistence.
-func NewStore(path ...string) (*Store, error) {
-	switch len(path) {
-	case 0:
-		dir, err := os.UserConfigDir()
-		if err != nil {
-			return nil, fmt.Errorf("locate application support directory: %w", err)
-		}
-		return Open(filepath.Join(dir, "axmcp", "computer-use-mcp", defaultFileName))
-	case 1:
-		return Open(path[0])
-	default:
-		return nil, errors.New("too many paths")
+func New() (*Store, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return nil, fmt.Errorf("locate application support directory: %w", err)
 	}
+	return Open(filepath.Join(dir, "axmcp", "computer-use-mcp", defaultFileName))
 }
 
 // Open returns a store backed by path. An empty path disables persistence.
@@ -148,9 +137,9 @@ func (s *Store) Resolve(ctx context.Context, bundleID string, decision computeru
 	case computeruse.ApprovalDecisionRequire:
 		return s.status(ctx, key)
 	case computeruse.ApprovalDecisionDeny:
-		return approvalDenied("approval denied"), ErrApprovalDenied
+		return approvalDenied("approval denied"), ErrDenied
 	case computeruse.ApprovalDecisionCancel:
-		return approvalCanceled("approval canceled"), ErrApprovalCanceled
+		return approvalCanceled("approval canceled"), ErrCanceled
 	case computeruse.ApprovalDecisionApprove, computeruse.ApprovalDecisionApprovePersistent:
 		return s.resolve(ctx, key, decision == computeruse.ApprovalDecisionApprovePersistent)
 	default:
@@ -184,7 +173,7 @@ func (s *Store) resolve(ctx context.Context, key string, persistent bool) (state
 		}
 	}()
 	if persistent && s.path == "" {
-		return persistenceFailed("persistent approvals unavailable"), ErrApprovalPersistenceFailed
+		return persistenceFailed("persistent approvals unavailable"), ErrPersistenceFailed
 	}
 	if err := file.advance(); err != nil {
 		return approvalRequired("approval unavailable"), err
@@ -326,7 +315,7 @@ func (s *Store) save(file approvalFile) error {
 		err = errors.Join(err, s.refresh(file))
 	}
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrApprovalPersistenceFailed, err)
+		return fmt.Errorf("%w: %w", ErrPersistenceFailed, err)
 	}
 	return nil
 }

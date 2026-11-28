@@ -202,7 +202,7 @@ func TestStoreWriteFailures(t *testing.T) {
 				return committed, fault
 			}
 			state, err := store.Approve(t.Context(), "test.app", true)
-			if state.Approved || !errors.Is(err, ErrApprovalPersistenceFailed) || !errors.Is(err, fault) {
+			if state.Approved || !errors.Is(err, ErrPersistenceFailed) || !errors.Is(err, fault) {
 				t.Fatalf("write result: %+v, %v", state, err)
 			}
 			current, err := store.Status(t.Context(), "test.app")

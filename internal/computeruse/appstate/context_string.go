@@ -11,6 +11,7 @@ var contextStringCopy = axuiautomation.AXUIElementCopyAttributeValue
 // contextElementString copies a bounded string under the caller's AX budget.
 // It does not stringify values of other Core Foundation types.
 func contextElementString(el *axuiautomation.Element, name string) string {
+	loadAXBindings()
 	if el == nil || contextCFTypeID == nil {
 		return ""
 	}

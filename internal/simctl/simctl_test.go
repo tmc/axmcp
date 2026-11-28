@@ -23,13 +23,13 @@ func TestGetAppContainer(t *testing.T) {
 	}
 
 	if bootedUDID == "" {
-		t.Skip("No booted simulator found, skipping GetAppContainer test")
+		t.Skip("No booted simulator found, skipping AppContainer test")
 	}
 
 	// Try MobileSafari
-	path, err := GetAppContainer(ctx, bootedUDID, "com.apple.mobilesafari", "app")
+	path, err := AppContainer(ctx, bootedUDID, "com.apple.mobilesafari", "app")
 	if err != nil {
-		t.Logf("GetAppContainer failed for MobileSafari: %v. This might happen if not installed/booted.", err)
+		t.Logf("AppContainer failed for MobileSafari: %v. This might happen if not installed/booted.", err)
 		// Try a system app that should exist?
 	} else {
 		t.Logf("MobileSafari App Path: %s", path)
@@ -39,9 +39,9 @@ func TestGetAppContainer(t *testing.T) {
 	}
 
 	// Test Data container
-	path, err = GetAppContainer(ctx, bootedUDID, "com.apple.mobilesafari", "data")
+	path, err = AppContainer(ctx, bootedUDID, "com.apple.mobilesafari", "data")
 	if err != nil {
-		t.Logf("GetAppContainer data failed: %v", err)
+		t.Logf("AppContainer data failed: %v", err)
 	} else {
 		t.Logf("MobileSafari Data Path: %s", path)
 	}

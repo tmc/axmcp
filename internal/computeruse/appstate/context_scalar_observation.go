@@ -39,6 +39,7 @@ func contextScalarString(value uintptr) (string, contextOptionalPayload) {
 	return text, payload
 }
 func contextScalarStringObservation(ctx context.Context, value uintptr) (text string, payload contextOptionalPayload, err error) {
+	loadAXBindings()
 	defer func() {
 		if e := ctx.Err(); e != nil {
 			text, payload, err = "", contextOptionalPayload{}, e

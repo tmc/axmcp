@@ -73,7 +73,7 @@ func init() {
 
 // ... (App struct etc) ...
 
-func MkString(s string) uintptr {
+func mkString(s string) uintptr {
 	b := make([]byte, len(s)+1)
 	copy(b, s)
 	b[len(s)] = 0
@@ -104,7 +104,7 @@ func (e *Element) getFrame() corefoundation.CGRect {
 
 	// Get Position
 	var ptrPos uintptr
-	keyPos := MkString("AXPosition")
+	keyPos := mkString("AXPosition")
 	defer releaseCreatedString(keyPos)
 	if axCopyAttributeValue(e.ax, keyPos, &ptrPos) == 0 {
 		defer releaseCF(ptrPos)
@@ -116,7 +116,7 @@ func (e *Element) getFrame() corefoundation.CGRect {
 
 	// Get Size
 	var ptrSize uintptr
-	keySize := MkString("AXSize")
+	keySize := mkString("AXSize")
 	defer releaseCreatedString(keySize)
 	if axCopyAttributeValue(e.ax, keySize, &ptrSize) == 0 {
 		defer releaseCF(ptrSize)
@@ -970,7 +970,7 @@ func (e *Element) PerformAction(action string) {
 	if axPerformAction == nil {
 		return
 	}
-	key := MkString(action)
+	key := mkString(action)
 	defer releaseCreatedString(key)
 	axPerformAction(e.ax, key)
 }
@@ -1020,7 +1020,7 @@ func (e *Element) Frame() corefoundation.CGRect {
 
 func (e *Element) Children() []*Element {
 	var ptr uintptr
-	key := MkString("AXChildren")
+	key := mkString("AXChildren")
 	defer releaseCreatedString(key)
 	if axCopyAttributeValue != nil && axCopyAttributeValue(e.ax, key, &ptr) == 0 {
 		defer releaseCF(ptr)
@@ -1123,7 +1123,7 @@ func (e *Element) Query(p QueryParams) []*Element {
 
 func (e *Element) getStringAttr(attr string) string {
 	var ptr uintptr
-	key := MkString(attr)
+	key := mkString(attr)
 	defer releaseCreatedString(key)
 	if axCopyAttributeValue != nil {
 		err := axCopyAttributeValue(e.ax, key, &ptr)

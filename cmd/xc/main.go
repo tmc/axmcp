@@ -12,7 +12,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/x/axuiautomation"
-	"github.com/tmc/macgo"
 	"github.com/tmc/axmcp/internal/crash"
 	"github.com/tmc/axmcp/internal/devicectl"
 	"github.com/tmc/axmcp/internal/project"
@@ -22,6 +21,7 @@ import (
 	"github.com/tmc/axmcp/internal/ui"
 	"github.com/tmc/axmcp/internal/xcodebuild"
 	"github.com/tmc/axmcp/internal/xcodewizard"
+	"github.com/tmc/macgo"
 )
 
 func main() {
@@ -285,7 +285,7 @@ var projectCmd = &cobra.Command{
 		}
 		for _, p := range projs {
 			fmt.Printf("Project: %s (%s)\n", p.Name, p.Path)
-			schemes, _ := p.GetSchemes(context.Background())
+			schemes, _ := p.Schemes(context.Background())
 			fmt.Println("  Schemes:")
 			for _, s := range schemes {
 				fmt.Printf("    - %s\n", s)
@@ -307,7 +307,7 @@ var deviceOrientationCmd = &cobra.Command{
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		if len(args) == 0 {
-			val, err := simctl.GetOrientation(context.Background(), "booted")
+			val, err := simctl.Orientation(context.Background(), "booted")
 			if err != nil {
 				fmt.Printf("Error getting orientation: %v\n", err)
 				os.Exit(1)
@@ -592,7 +592,7 @@ var appLogsCmd = &cobra.Command{
 		query := args[0]
 		duration, _ := cmd.Flags().GetString("duration")
 
-		logs, err := simctl.GetAppLogs(context.Background(), getUDID(cmd), query, duration)
+		logs, err := simctl.AppLogs(context.Background(), getUDID(cmd), query, duration)
 		if err != nil {
 			fmt.Printf("Error getting logs: %v\n", err)
 			os.Exit(1)
@@ -670,7 +670,7 @@ var appContainerCmd = &cobra.Command{
 		udid := getUDID(cmd)
 		bid := args[0]
 
-		path, err := simctl.GetAppContainer(ctx, udid, bid, "data")
+		path, err := simctl.AppContainer(ctx, udid, bid, "data")
 		if err != nil {
 			fmt.Printf("Error: %v\n", err)
 			os.Exit(1)

@@ -8,29 +8,10 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
-	"github.com/ebitengine/purego"
 	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
-
-var webRangeType func() uintptr
-var webElementType func() uintptr
-
-func init() {
-	h, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
-	if err != nil {
-		return
-	}
-	for _, b := range []struct {
-		name string
-		fn   any
-	}{{"AXTextMarkerRangeGetTypeID", &webRangeType}, {"AXUIElementGetTypeID", &webElementType}} {
-		if s, err := purego.Dlsym(h, b.name); err == nil {
-			purego.RegisterFunc(b.fn, s)
-		}
-	}
-}
 
 type webRun struct {
 	start, end                      int // UTF-16 offsets
@@ -105,6 +86,7 @@ func renderWebText(text string, runs []webRun) (string, error) {
 // webElementText reads a bounded attributed document, never aggregate AXValue.
 // An unsupported provider returns ok=false so ordinary visible nodes can remain.
 func webElementText(ctx context.Context, el *axuiautomation.Element) (text, selection string, focus *ContextNode, ok bool, err error) {
+	loadAXBindings()
 	if copyParameterizedAttribute == nil || contextCFTypeID == nil || webRangeType == nil || webElementType == nil {
 		return "", "", nil, false, nil
 	}
@@ -267,6 +249,7 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text, sele
 }
 
 func webBoundReference(ctx context.Context, ref uintptr) error {
+	loadAXBindings()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -306,6 +289,7 @@ func webAttribute(ctx context.Context, ref uintptr, name string, lib *cfhandle.L
 
 // References must lead back to the retained document; same PID alone is insufficient.
 func webReferenceWithin(ctx context.Context, ref, web uintptr, lib *cfhandle.Library) error {
+	loadAXBindings()
 	current := ref
 	lib.Retain(current)
 	defer func() { lib.Release(current) }()
@@ -330,6 +314,7 @@ func webReferenceWithin(ctx context.Context, ref, web uintptr, lib *cfhandle.Lib
 
 // webDocumentLength accepts only bounded integer CFNumbers.
 func webDocumentLength(value uintptr) (int, bool) {
+	loadAXBindings()
 	if value == 0 || contextCFTypeID == nil || contextCFTypeID(value) != uintptr(corefoundation.CFNumberGetTypeID()) {
 		return 0, false
 	}
@@ -352,6 +337,7 @@ func webURL(url string) string {
 // webAttachmentSelection reads only a focused, nonsecure textual attachment.
 // The caller must first validate the reference's document ancestry.
 func webAttachmentSelection(ctx context.Context, role, subrole string, read func(string) (uintptr, error), parameter func(string, uintptr) (uintptr, error), lib *cfhandle.Library) (string, bool, error) {
+	loadAXBindings()
 	if role == "AXSecureTextField" || subrole == "AXSecureTextField" {
 		return "", false, nil
 	}
@@ -375,6 +361,7 @@ func webAttachmentSelection(ctx context.Context, role, subrole string, read func
 // webAttachmentFocus is limited to the observed nonsecure, empty-selection field.
 // The caller has checked role, focus, selection, and document ancestry.
 func webAttachmentFocus(ctx context.Context, ref uintptr, fields [4]string, read func(string) (uintptr, error), lib *cfhandle.Library) (*ContextNode, error) {
+	loadAXBindings()
 	if fields[3] != "AXTextField" || fields[1] == "AXSecureTextField" {
 		return nil, ErrContextTreeUnavailable
 	}

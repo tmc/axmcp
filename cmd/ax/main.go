@@ -7,7 +7,9 @@ import (
 	"runtime"
 
 	"github.com/tmc/axmcp/axcmd"
+	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/axmcp/internal/ui"
+	"github.com/tmc/axmcp/internal/ui/permissions"
 	"github.com/tmc/macgo"
 )
 
@@ -33,6 +35,9 @@ func main() {
 		WithPermissions(macgo.Accessibility).
 		WithAdHocSign()
 	cfg.BundleID = "dev.tmc.ax"
+	cfg = macsigning.Configure(cfg)
+	permissions.ConfigureIdentity("ax", cfg.BundleID)
+	ui.ConfigureIdentity("ax", cfg.BundleID)
 
 	if err := macgo.Start(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "macgo start failed: %v\n", err)

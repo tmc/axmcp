@@ -43,6 +43,7 @@ func contextRoleDescription(ctx context.Context, ref uintptr, lib *cfhandle.Libr
 }
 
 func roleDescriptionString(ctx context.Context, value uintptr) (text string, present bool, err error) {
+	loadAXBindings()
 	defer func() {
 		if e := ctx.Err(); e != nil {
 			text, present, err = "", false, e

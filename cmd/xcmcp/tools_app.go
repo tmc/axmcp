@@ -112,7 +112,7 @@ func registerAppTools(s *mcp.Server) {
 		Query    string `json:"query" description:"Bundle ID or Process Name"`
 		Duration string `json:"duration" description:"Lookback duration (e.g. 5m, 1h)"`
 	}) (*mcp.CallToolResult, SimulatorActionOutput, error) {
-		logs, err := simctl.GetAppLogs(ctx, "booted", args.Query, args.Duration)
+		logs, err := simctl.AppLogs(ctx, "booted", args.Query, args.Duration)
 		if err != nil {
 			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, SimulatorActionOutput{}, nil
 		}

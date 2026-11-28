@@ -67,7 +67,7 @@ func TestLeaseRetainsSnapshot(t *testing.T) {
 			case "replace":
 				bindTracked(t, store, &trackedSnapshot{})
 			case "invalidate":
-				if err := store.InvalidateSession(state.SessionID); err != nil {
+				if err := store.Invalidate(state.SessionID); err != nil {
 					t.Fatal(err)
 				}
 			case "close":
@@ -220,7 +220,7 @@ func TestSnapshotCloseOutsideStoreLock(t *testing.T) {
 			case "replace":
 				bindTracked(t, store, &trackedSnapshot{})
 			case "invalidate":
-				if err := store.InvalidateSession(state.SessionID); err != nil {
+				if err := store.Invalidate(state.SessionID); err != nil {
 					t.Fatal(err)
 				}
 			case "close":

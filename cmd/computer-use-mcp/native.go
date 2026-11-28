@@ -188,7 +188,7 @@ func (r *nativeRunner) publish(snapshot session.Snapshot, target nativeTarget, p
 		return out, err
 	}
 	if old := r.observation; old != nil && old.output.SessionID != state.SessionID {
-		_ = r.store.InvalidateSession(old.output.SessionID)
+		_ = r.store.Invalidate(old.output.SessionID)
 	}
 	out = nativeObservationOutput{AppState: state, TargetID: hex.EncodeToString(raw[:]), ProcessStart: target.Start}
 	r.observation = &nativeObservation{output: out, target: target}

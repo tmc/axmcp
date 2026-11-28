@@ -143,8 +143,8 @@ func releaseEntry(e *entry) Snapshot {
 	return nil
 }
 
-// InvalidateSession removes its token. Existing leases remain alive until closed.
-func (s *Store) InvalidateSession(sessionID string) error {
+// Invalidate removes its token. Existing leases remain alive until closed.
+func (s *Store) Invalidate(sessionID string) error {
 	s.mu.Lock()
 	e := s.bySession[sessionID]
 	if e == nil {

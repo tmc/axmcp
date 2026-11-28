@@ -97,8 +97,8 @@ func TestApprovePersistentDoesNotGrantSession(t *testing.T) {
 	store := NewMemory()
 
 	state, err := store.Approve(t.Context(), "com.apple.Music", true)
-	if !errors.Is(err, ErrApprovalPersistenceFailed) {
-		t.Fatalf("Approve(..., true) error = %v, want %v", err, ErrApprovalPersistenceFailed)
+	if !errors.Is(err, ErrPersistenceFailed) {
+		t.Fatalf("Approve(..., true) error = %v, want %v", err, ErrPersistenceFailed)
 	}
 	checkState(t, state, computeruse.ApprovalOutcomePersistenceFailed, true, false, false)
 
@@ -119,13 +119,13 @@ func TestResolveDeniedAndCanceled(t *testing.T) {
 		{
 			name:        "deny",
 			decision:    computeruse.ApprovalDecisionDeny,
-			wantErr:     ErrApprovalDenied,
+			wantErr:     ErrDenied,
 			wantOutcome: computeruse.ApprovalOutcomeDenied,
 		},
 		{
 			name:        "cancel",
 			decision:    computeruse.ApprovalDecisionCancel,
-			wantErr:     ErrApprovalCanceled,
+			wantErr:     ErrCanceled,
 			wantOutcome: computeruse.ApprovalOutcomeCanceled,
 		},
 	}

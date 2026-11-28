@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ebitengine/purego"
 	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse"
@@ -18,18 +17,6 @@ import (
 )
 
 const axTimeout = 5
-
-var axSetMessagingTimeout func(element uintptr, timeoutInSeconds float32) int32
-var axCopyActionNames func(element uintptr, names *uintptr) int32
-
-func init() {
-	lib, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
-	if err != nil {
-		return
-	}
-	purego.RegisterLibFunc(&axSetMessagingTimeout, lib, "AXUIElementSetMessagingTimeout")
-	purego.RegisterLibFunc(&axCopyActionNames, lib, "AXUIElementCopyActionNames")
-}
 
 type Builder struct{}
 
@@ -284,6 +271,7 @@ func boundAXTimeout(ctx context.Context, el *axuiautomation.Element) error {
 // boundAXCalls divides the remaining budget across calls that an AX wrapper
 // performs without returning control to its caller between requests.
 func boundAXCalls(ctx context.Context, el *axuiautomation.Element, calls int) error {
+	loadAXBindings()
 	if calls < 1 {
 		return fmt.Errorf("invalid accessibility call count")
 	}
@@ -485,6 +473,7 @@ func snapshotNode(el *axuiautomation.Element, parentIndex, index int, windowFram
 }
 
 func actionNames(el *axuiautomation.Element) []string {
+	loadAXBindings()
 	if el == nil || axCopyActionNames == nil {
 		return nil
 	}
@@ -626,6 +615,7 @@ func lookupAppInfo(ctx context.Context, pid int32, bundleID, selector string) co
 }
 
 func setAXTimeout(app *axuiautomation.Application) {
+	loadAXBindings()
 	if axSetMessagingTimeout == nil || app == nil {
 		return
 	}

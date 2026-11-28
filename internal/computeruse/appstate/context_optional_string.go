@@ -59,6 +59,7 @@ func readContextOptionalString(ctx context.Context, ref uintptr, name string, li
 
 // decodeContextOptionalString borrows value; it neither copies nor releases it.
 func decodeContextOptionalString(ctx context.Context, value uintptr, status int32) (result contextStringRead, err error) {
+	loadAXBindings()
 	if ctx == nil {
 		return result, ErrContextTreeUnavailable
 	}

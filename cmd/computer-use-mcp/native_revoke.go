@@ -49,7 +49,7 @@ func (r *nativeRunner) revokeApproval(ctx context.Context, in nativeRevokeApprov
 		// discard its current matching observation immediately, under the runner gate.
 		if current := r.observation; current != nil && strings.EqualFold(current.target.App.BundleID, out.BundleID) {
 			r.observation = nil
-			if err := r.store.InvalidateSession(current.output.SessionID); err != nil {
+			if err := r.store.Invalidate(current.output.SessionID); err != nil {
 				out.ErrorText = fmt.Sprintf("approval revoked; invalidate local observation: %v", err)
 				return nil
 			}

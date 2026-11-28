@@ -81,7 +81,7 @@ func verifyTargetScheme(ctx context.Context, req *mcp.CallToolRequest, productNa
 	var errs []string
 	for i := range projects {
 		p := &projects[i]
-		schemes, err := p.GetSchemes(ctx)
+		schemes, err := p.Schemes(ctx)
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", filepath.Base(p.Path), err))
 			continue

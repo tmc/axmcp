@@ -62,6 +62,7 @@ func decodeContextValue(ctx context.Context, ref, value uintptr, status int32, r
 }
 
 func decodeContextValueWithDateCopy(ctx context.Context, ref, value uintptr, status int32, role, subrole string, lib *cfhandle.Library, dateCopy contextDateComponentsCopy) (scalar contextScalar, err error) {
+	loadAXBindings()
 	defer func() {
 		if e := ctx.Err(); e != nil {
 			scalar, err = contextScalar{}, e
@@ -180,6 +181,7 @@ func contextScalarValue(value uintptr) (string, bool) {
 }
 
 func contextScalarConverted(ctx context.Context, value uintptr) (scalar contextScalar, err error) {
+	loadAXBindings()
 	defer func() {
 		if e := ctx.Err(); e != nil {
 			scalar, err = contextScalar{}, e

@@ -9,6 +9,7 @@ import (
 // contextElementURL borrows the caller's grouped AX timeout. The copied
 // attribute is owned here; CFURLGetString returns a borrowed string.
 func contextElementURL(el *axuiautomation.Element) string {
+	loadAXBindings()
 	if contextCFTypeID == nil {
 		return ""
 	}
@@ -27,6 +28,7 @@ func contextElementURL(el *axuiautomation.Element) string {
 }
 
 func contextURLValue(value uintptr) string {
+	loadAXBindings()
 	if value == 0 || contextCFTypeID == nil || contextCFTypeID(value) != uintptr(corefoundation.CFURLGetTypeID()) {
 		return ""
 	}
