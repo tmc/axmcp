@@ -1,7 +1,9 @@
 package axmcp_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -172,5 +174,33 @@ func TestResolveCommandsErrors(t *testing.T) {
 	}
 	if _, err := axmcp.ResolveCommands(axmcp.WithExcludeCommands("bogus")); err == nil {
 		t.Fatal("ResolveCommands(exclude bogus) = nil, want error")
+	}
+}
+
+func TestEmbedCLICommandSetOut(t *testing.T) {
+	host := &cobra.Command{Use: "mycli"}
+	sub, err := axmcp.NewCommand(
+		axmcp.WithUse("ax"),
+		axmcp.WithCommands(axmcp.CommandPermissions),
+	)
+	if err != nil {
+		t.Fatalf("NewCommand: %v", err)
+	}
+	host.AddCommand(sub)
+
+	var out, errOut bytes.Buffer
+	host.SetOut(&out)
+	host.SetErr(&errOut)
+	host.SetArgs([]string{"ax", "permissions", "status"})
+
+	if err := host.Execute(); err != nil {
+		t.Fatalf("Execute() err = %v (stderr=%q)", err, errOut.String())
+	}
+	if out.Len() == 0 {
+		t.Fatal("captured stdout is empty, want JSON output")
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(out.Bytes(), &payload); err != nil {
+		t.Fatalf("captured output is not valid JSON: %v\noutput: %q", err, out.String())
 	}
 }

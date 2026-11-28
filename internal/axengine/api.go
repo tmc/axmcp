@@ -38,7 +38,7 @@ func diagf(format string, args ...any) {
 // SetAccessibilityWait configures how long AX operations wait for Accessibility
 // permission to be granted before returning an error.
 func SetAccessibilityWait(d time.Duration) {
-	accessibilityWait = d
+	accessibilityWait.Store(int64(d))
 }
 
 // DefaultCLIVisibilityDelay is the default post-action linger duration for CLI
@@ -73,7 +73,7 @@ func CaptureWindowByName(appName string) ([]byte, error) {
 
 // WriteScreenshot writes png bytes to out (or a timestamped file if out is empty).
 func WriteScreenshot(out string, png []byte) error {
-	return writeScreenshot(out, png)
+	return writeScreenshotTo(os.Stdout, out, png)
 }
 
 // RunAppshotCLI executes the appshot subcommand directly with args and streams.

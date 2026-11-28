@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
@@ -84,7 +85,7 @@ func cliPermissions() *cobra.Command {
 			Args:  cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, args []string) error {
 				snapshot := permissions.CurrentSnapshot(permissions.ReqAccessibility, permissions.ReqScreenRecording)
-				return json.NewEncoder(os.Stdout).Encode(snapshot)
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(snapshot)
 			},
 		},
 		&cobra.Command{
@@ -123,9 +124,9 @@ func cliApps() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("lsappinfo: %w", err)
 			}
-			// Reuse the same parsing logic as the MCP tool by writing to stdout directly.
-			os.Stdout.Write(parseAppsTable(out))
-			return nil
+			// Reuse the same parsing logic as the MCP tool by writing to cmd output.
+			_, err = cmd.OutOrStdout().Write(parseAppsTable(out))
+			return err
 		},
 	}
 }
@@ -186,7 +187,7 @@ func cliTree() *cobra.Command {
 			if depth <= 0 {
 				depth = 4
 			}
-			fmt.Print(treeText(app.Root(), 0, depth))
+			fmt.Fprint(cmd.OutOrStdout(), treeText(app.Root(), 0, depth))
 			return nil
 		},
 	}
@@ -218,15 +219,16 @@ func cliFind() *cobra.Command {
 				Contains: contains,
 				Limit:    limit,
 			})
+			out := cmd.OutOrStdout()
 			if len(result.matches) == 0 {
-				fmt.Println(noMatchMessage(result))
+				fmt.Fprintln(out, noMatchMessage(result))
 				return nil
 			}
 			if note := selectionReason(result); note != "" {
-				fmt.Println(note)
+				fmt.Fprintln(out, note)
 			}
 			for i, match := range result.matches {
-				fmt.Printf("[%d] %s\n", i, formatMatch(match))
+				fmt.Fprintf(out, "[%d] %s\n", i, formatMatch(match))
 			}
 			return nil
 		},
@@ -285,7 +287,7 @@ Available stages:
 			if err != nil {
 				return err
 			}
-			fmt.Print(out)
+			fmt.Fprint(cmd.OutOrStdout(), out)
 			return nil
 		},
 	}
@@ -316,8 +318,9 @@ func cliClick() *cobra.Command {
 				Contains: args[1],
 				Limit:    500,
 			})
+			out := cmd.OutOrStdout()
 			if len(result.matches) == 0 {
-				return performCLIOCRClick(app, args[1])
+				return performCLIOCRClick(out, app, args[1])
 			}
 			resolution := resolveClickTarget(result.matches[0], 500)
 			if resolution.target.element == nil {
@@ -327,8 +330,8 @@ func cliClick() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("click %s: %w", formatSnapshot(resolution.target), err)
 			}
-			fmt.Println(clickSummary)
-			printCLIActionNotes(result, resolution)
+			fmt.Fprintln(out, clickSummary)
+			printCLIActionNotes(out, result, resolution)
 			return nil
 		},
 	}
@@ -356,8 +359,9 @@ func cliHover() *cobra.Command {
 				Contains: args[1],
 				Limit:    500,
 			})
+			out := cmd.OutOrStdout()
 			if len(result.matches) == 0 {
-				return performCLIOCRHover(app, args[1])
+				return performCLIOCRHover(out, app, args[1])
 			}
 			resolution := resolveClickTarget(result.matches[0], 500)
 			if resolution.target.element == nil {
@@ -367,8 +371,8 @@ func cliHover() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("hover %s: %w", formatSnapshot(resolution.target), err)
 			}
-			fmt.Println(hoverSummary)
-			printCLIActionNotes(result, resolution)
+			fmt.Fprintln(out, hoverSummary)
+			printCLIActionNotes(out, result, resolution)
 			return nil
 		},
 	}
@@ -398,8 +402,9 @@ func cliRightClick() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("rightclick %s: %w", formatSnapshot(resolution.target), err)
 			}
-			fmt.Println(rightClickSummary)
-			printCLIActionNotes(result, resolution)
+			out := cmd.OutOrStdout()
+			fmt.Fprintln(out, rightClickSummary)
+			printCLIActionNotes(out, result, resolution)
 			return nil
 		},
 	}
@@ -424,16 +429,16 @@ func resolveCLIActionTarget(app *axuiautomation.Application, role, contains stri
 	return result, resolution, nil
 }
 
-func printCLIActionNotes(result matchResult, resolution clickResolution) {
+func printCLIActionNotes(w io.Writer, result matchResult, resolution clickResolution) {
 	if note := selectionReason(result); note != "" {
-		fmt.Println(note)
+		fmt.Fprintln(w, note)
 	}
 	if resolution.reason != "" {
-		fmt.Println(resolution.reason)
+		fmt.Fprintln(w, resolution.reason)
 	}
 }
 
-func performCLIOCRHover(app *axuiautomation.Application, query string) error {
+func performCLIOCRHover(w io.Writer, app *axuiautomation.Application, query string) error {
 	capture, err := capturePipelineOCRScope(&pipeContext{app: app})
 	if err != nil {
 		return err
@@ -448,18 +453,18 @@ func performCLIOCRHover(app *axuiautomation.Application, query string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(summary)
-	fmt.Println(selection.resolved)
+	fmt.Fprintln(w, summary)
+	fmt.Fprintln(w, selection.resolved)
 	if pointNote != "" {
-		fmt.Println(pointNote)
+		fmt.Fprintln(w, pointNote)
 	}
 	if resolutionNote != "" {
-		fmt.Println(resolutionNote)
+		fmt.Fprintln(w, resolutionNote)
 	}
 	return nil
 }
 
-func performCLIOCRClick(app *axuiautomation.Application, query string) error {
+func performCLIOCRClick(w io.Writer, app *axuiautomation.Application, query string) error {
 	capture, err := capturePipelineOCRScope(&pipeContext{app: app})
 	if err != nil {
 		return err
@@ -473,10 +478,10 @@ func performCLIOCRClick(app *axuiautomation.Application, query string) error {
 	if err := capture.clickPoint(x, y); err != nil {
 		return fmt.Errorf("click OCR match %q in %s: %w", selection.match.Text, capture.desc, err)
 	}
-	fmt.Printf("clicked OCR match %q in %s at %d,%d via local click\n", selection.match.Text, capture.desc, x, y)
-	fmt.Println(selection.resolved)
+	fmt.Fprintf(w, "clicked OCR match %q in %s at %d,%d via local click\n", selection.match.Text, capture.desc, x, y)
+	fmt.Fprintln(w, selection.resolved)
 	if pointNote != "" {
-		fmt.Println(pointNote)
+		fmt.Fprintln(w, pointNote)
 	}
 	return nil
 }
@@ -513,9 +518,10 @@ func cliType() *cobra.Command {
 			if err := el.TypeText(args[2]); err != nil {
 				return fmt.Errorf("type %s: %w", formatMatch(result.matches[0]), err)
 			}
-			fmt.Printf("typed into %s\n", formatMatch(result.matches[0]))
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "typed into %s\n", formatMatch(result.matches[0]))
 			if note := selectionReason(result); note != "" {
-				fmt.Println(note)
+				fmt.Fprintln(out, note)
 			}
 			return nil
 		},
@@ -540,7 +546,7 @@ func cliMenu() *cobra.Command {
 			if err := clickMenuPath(app, path); err != nil {
 				return fmt.Errorf("menu: %w", err)
 			}
-			fmt.Println("clicked menu:", strings.Join(path, " > "))
+			fmt.Fprintln(cmd.OutOrStdout(), "clicked menu:", strings.Join(path, " > "))
 			return nil
 		},
 	}
@@ -578,7 +584,7 @@ need to know whether an item exists or is enabled.`,
 				}
 				items = []menuItemState{state}
 			}
-			fmt.Print(formatMenuItems(items))
+			fmt.Fprint(cmd.OutOrStdout(), formatMenuItems(items))
 			return nil
 		},
 	}
@@ -603,9 +609,9 @@ func cliFocus() *cobra.Command {
 				return fmt.Errorf("no focused element")
 			}
 			if asJSON {
-				return json.NewEncoder(os.Stdout).Encode(elementAttrs(el))
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(elementAttrs(el))
 			}
-			fmt.Println(elementSummary(el))
+			fmt.Fprintln(cmd.OutOrStdout(), elementSummary(el))
 			return nil
 		},
 	}
@@ -631,7 +637,7 @@ func cliScreenshot() *cobra.Command {
 				png, err := captureWindowByName(args[0])
 				if err == nil {
 					diagf("screenshot: capture success, writing output\n")
-					return writeScreenshot(out, png)
+					return writeScreenshotTo(cmd.OutOrStdout(), out, png)
 				}
 				diagf("screenshot: capture failed: %v, falling back to AX\n", err)
 			}
@@ -680,7 +686,7 @@ func cliScreenshot() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return writeScreenshot(out, png)
+			return writeScreenshotTo(cmd.OutOrStdout(), out, png)
 		},
 	}
 	cmd.Flags().StringVar(&contains, "contains", "", "element title substring")
@@ -689,7 +695,7 @@ func cliScreenshot() *cobra.Command {
 	return cmd
 }
 
-func writeScreenshot(out string, png []byte) error {
+func writeScreenshotTo(w io.Writer, out string, png []byte) error {
 	dest := out
 	if dest == "" {
 		dest = "screenshot-" + strconv.FormatInt(time.Now().Unix(), 10) + ".png"
@@ -697,6 +703,6 @@ func writeScreenshot(out string, png []byte) error {
 	if err := os.WriteFile(dest, png, 0644); err != nil {
 		return err
 	}
-	fmt.Println("saved:", dest)
+	fmt.Fprintln(w, "saved:", dest)
 	return nil
 }

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ebitengine/purego"
@@ -190,13 +191,15 @@ func findPIDByWindowTitleWithOption(query string, option coregraphics.CGWindowLi
 }
 
 // accessibilityWait is how long an AX operation waits for the user to grant
-// Accessibility. The server prompts at startup and fails fast; the CLI waits.
-var accessibilityWait time.Duration
+// Accessibility, stored in nanoseconds. The server prompts at startup and fails
+// fast; the CLI waits.
+var accessibilityWait atomic.Int64
 
 // requireAccessibility reports an error if the process is not trusted for
 // Accessibility, after waiting up to accessibilityWait for the user to grant it.
 func requireAccessibility() error {
-	if ui.IsTrusted() || accessibilityWait > 0 && ui.WaitForAccessibility(accessibilityWait) {
+	wait := time.Duration(accessibilityWait.Load())
+	if ui.IsTrusted() || wait > 0 && ui.WaitForAccessibility(wait) {
 		return nil
 	}
 	return fmt.Errorf("Accessibility permission required — grant access in System Settings > Privacy & Security > Accessibility")

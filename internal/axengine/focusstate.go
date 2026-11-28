@@ -28,7 +28,8 @@ Reads only. Nothing is focused, raised or activated.`,
 			if err != nil {
 				return fmt.Errorf("focus state: %w", err)
 			}
-			fmt.Printf("active space %d\nfront pid    %d (window server)\nfront pid    %d (NSWorkspace)\n",
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "active space %d\nfront pid    %d (window server)\nfront pid    %d (NSWorkspace)\n",
 				state.ActiveSpace, state.FrontPID, state.WorkspacePID)
 			if len(args) == 0 {
 				return nil
@@ -39,7 +40,7 @@ Reads only. Nothing is focused, raised or activated.`,
 				return fmt.Errorf("focus state: %w", err)
 			}
 			focused := focusless.FocusedWindow(int(windows[0].OwnerPID))
-			fmt.Printf("focused wid  %d\n", focused)
+			fmt.Fprintf(out, "focused wid  %d\n", focused)
 			for _, w := range windows {
 				mark := "on-space"
 				if off, err := focusless.IsOffSpace(w.WindowID); err != nil {
@@ -51,7 +52,7 @@ Reads only. Nothing is focused, raised or activated.`,
 				if w.WindowID == focused {
 					star = "*"
 				}
-				fmt.Printf("%s wid=%-8d %-9s %s\n", star, w.WindowID, mark, w.Title)
+				fmt.Fprintf(out, "%s wid=%-8d %-9s %s\n", star, w.WindowID, mark, w.Title)
 			}
 			return nil
 		},
