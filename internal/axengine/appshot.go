@@ -84,8 +84,13 @@ func appshotCommand(capture func(context.Context, axAppshotInput) (appshot.Resul
 	return cmd
 }
 
+// NewAppshotCommand returns the shared appshot capture command.
+func NewAppshotCommand() *cobra.Command {
+	return appshotCommand(captureAXAppshot, appshotPublicationAccess)
+}
+
 func runAppshotCLI(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-	cmd := appshotCommand(captureAXAppshot, appshotPublicationAccess)
+	cmd := NewAppshotCommand()
 	cmd.SetArgs(args)
 	cmd.SetOut(stdout)
 	cmd.SetErr(stderr)
