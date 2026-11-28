@@ -176,7 +176,7 @@ func webElementText(ctx context.Context, el *axuiautomation.Element) (text, sele
 		get := func(dict corefoundation.CFDictionaryRef, name string) uintptr {
 			key := corefoundation.CFStringCreateWithCString(0, name, corefoundation.CFStringEncoding(corefoundation.KCFStringEncodingUTF8))
 			defer lib.Release(uintptr(key))
-			return uintptr(corefoundation.CFDictionaryGetValue(dict, cfPointer(uintptr(key))))
+			return uintptr(cfhandle.DictionaryValue(uintptr(dict), uintptr(key)))
 		}
 		truth := func(v uintptr) bool {
 			return v != 0 && contextCFTypeID(v) == uintptr(corefoundation.CFBooleanGetTypeID()) && corefoundation.CFBooleanGetValue(corefoundation.CFBooleanRef(v))

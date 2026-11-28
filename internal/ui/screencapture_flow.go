@@ -2,9 +2,9 @@ package ui
 
 import (
 	"fmt"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"strings"
 	"time"
-	"unsafe"
 
 	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/coregraphics"
@@ -128,7 +128,7 @@ func currentPermissionWindows() []permissionWindowRecord {
 	if windowList == 0 {
 		return nil
 	}
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(windowList))
+	defer cfhandle.Release(uintptr(windowList))
 
 	count := corefoundation.CFArrayGetCount(windowList)
 	records := make([]permissionWindowRecord, 0, count)
@@ -187,15 +187,11 @@ func permissionMakeCFString(s string) corefoundation.CFStringRef {
 	return corefoundation.CFStringCreateWithCString(0, s, 0x08000100)
 }
 
-func permissionCFPointer(ref uintptr) unsafe.Pointer {
-	return *(*unsafe.Pointer)(unsafe.Pointer(&ref))
-}
-
 func permissionDictGetString(dict corefoundation.CFDictionaryRef, key string) string {
 	k := permissionMakeCFString(key)
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(k))
-	v := corefoundation.CFDictionaryGetValue(dict, permissionCFPointer(uintptr(k)))
-	if v == nil {
+	defer cfhandle.Release(uintptr(k))
+	v := cfhandle.DictionaryValue(uintptr(dict), uintptr(k))
+	if v == 0 {
 		return ""
 	}
 	return permissionCFStringToGo(corefoundation.CFStringRef(uintptr(v)))

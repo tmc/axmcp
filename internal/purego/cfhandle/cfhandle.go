@@ -13,11 +13,12 @@ const framework = "/System/Library/Frameworks/CoreFoundation.framework/CoreFound
 // Obtain a Library with Open. Methods may be called concurrently when the caller
 // independently guarantees that each referenced OS object remains alive.
 type Library struct {
-	handle  uintptr
-	equal   func(uintptr, uintptr) bool
-	hash    func(uintptr) uintptr
-	retain  func(uintptr) uintptr
-	release func(uintptr)
+	handle          uintptr
+	equal           func(uintptr, uintptr) bool
+	hash            func(uintptr) uintptr
+	retain          func(uintptr) uintptr
+	release         func(uintptr)
+	dictionaryValue func(uintptr, uintptr) uintptr
 }
 
 var load = sync.OnceValues(func() (*Library, error) { return open(framework) })
@@ -38,6 +39,7 @@ func open(path string) (*Library, error) {
 		fn   any
 	}{
 		{"CFEqual", &lib.equal}, {"CFHash", &lib.hash}, {"CFRetain", &lib.retain}, {"CFRelease", &lib.release},
+		{"CFDictionaryGetValue", &lib.dictionaryValue},
 	} {
 		if err := bind(handle, binding.name, binding.fn); err != nil {
 			_ = purego.Dlclose(handle)
@@ -82,4 +84,27 @@ func (l *Library) Release(ref uintptr) {
 	if ref != 0 {
 		l.release(ref)
 	}
+}
+
+// Release gives up a reference using the shared CoreFoundation library.
+func Release(ref uintptr) {
+	if lib, err := Open(); err == nil {
+		lib.Release(ref)
+	}
+}
+
+// Retain acquires a reference using the shared CoreFoundation library.
+func Retain(ref uintptr) {
+	if lib, err := Open(); err == nil {
+		lib.Retain(ref)
+	}
+}
+
+// DictionaryValue returns a borrowed value, or zero if the key is absent.
+func DictionaryValue(dict, key uintptr) uintptr {
+	lib, err := Open()
+	if err != nil || dict == 0 || key == 0 {
+		return 0
+	}
+	return lib.dictionaryValue(dict, key)
 }

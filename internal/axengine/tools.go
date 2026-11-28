@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"log/slog"
 	"os/exec"
 	"path/filepath"
@@ -72,7 +73,7 @@ func actionNamesForElement(element *axuiautomation.Element) []string {
 	if axCopyActionNames(element.Ref(), &names) != 0 || names == 0 {
 		return nil
 	}
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(names))
+	defer cfhandle.Release(uintptr(names))
 
 	count := corefoundation.CFArrayGetCount(corefoundation.CFArrayRef(names))
 	out := make([]string, 0, count)
@@ -172,7 +173,7 @@ func findPIDByWindowTitleWithOption(query string, option coregraphics.CGWindowLi
 	if windowList == 0 {
 		return 0, false
 	}
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(windowList))
+	defer cfhandle.Release(uintptr(windowList))
 
 	lower := strings.ToLower(query)
 	count := corefoundation.CFArrayGetCount(windowList)

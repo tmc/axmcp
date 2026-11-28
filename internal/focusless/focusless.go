@@ -5,7 +5,7 @@ package focusless
 import (
 	"errors"
 	"fmt"
-	"unsafe"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/applicationservices"
@@ -70,16 +70,16 @@ func FocusedWindow(pid int) uint32 {
 	if app == 0 {
 		return 0
 	}
-	defer corefoundation.CFRelease(cfPointer(uintptr(app)))
+	defer cfhandle.Release(uintptr(app))
 
 	attr := corefoundation.CFStringCreateWithCString(0, "AXFocusedWindow", kCFStringEncodingUTF8)
-	defer corefoundation.CFRelease(cfPointer(uintptr(attr)))
+	defer cfhandle.Release(uintptr(attr))
 
 	var window uintptr
 	if axuiautomation.AXUIElementCopyAttributeValue(axuiautomation.AXUIElementRef(app), uintptr(attr), &window) != 0 || window == 0 {
 		return 0
 	}
-	defer corefoundation.CFRelease(cfPointer(window))
+	defer cfhandle.Release(uintptr(window))
 
 	var wid uint32
 	if axuiautomation.AXUIElementGetWindow(axuiautomation.AXUIElementRef(window), &wid) != 0 {
@@ -89,13 +89,6 @@ func FocusedWindow(pid int) uint32 {
 }
 
 const kCFStringEncodingUTF8 = 0x08000100
-
-// cfPointer reinterprets a CF handle as the unsafe.Pointer the CF APIs take.
-// The conversion sits behind a call boundary because vet's unsafeptr check
-// cannot tell a CF handle from an integer address, and these are handles.
-func cfPointer(ref uintptr) unsafe.Pointer {
-	return *(*unsafe.Pointer)(unsafe.Pointer(&ref))
-}
 
 // IsOffSpace reports whether wid lives on a Space other than the active one.
 //

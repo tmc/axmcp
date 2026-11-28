@@ -3,6 +3,7 @@ package axengine
 import (
 	"context"
 	"fmt"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"os"
 	"os/exec"
 	"strconv"
@@ -68,17 +69,11 @@ func makeCFString(s string) corefoundation.CFStringRef {
 	return corefoundation.CFStringCreateWithCString(0, s, 0x08000100)
 }
 
-// cfPointer converts a CF reference (stored as uintptr) to unsafe.Pointer
-// for use with CoreFoundation dictionary APIs.
-func cfPointer(ref uintptr) unsafe.Pointer {
-	return *(*unsafe.Pointer)(unsafe.Pointer(&ref))
-}
-
 func dictGetString(dict corefoundation.CFDictionaryRef, key string) string {
 	k := makeCFString(key)
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(k))
-	v := corefoundation.CFDictionaryGetValue(dict, cfPointer(uintptr(k)))
-	if v == nil {
+	defer cfhandle.Release(uintptr(k))
+	v := cfhandle.DictionaryValue(uintptr(dict), uintptr(k))
+	if v == 0 {
 		return ""
 	}
 	return cfStringToGo(corefoundation.CFStringRef(uintptr(v)))
@@ -86,9 +81,9 @@ func dictGetString(dict corefoundation.CFDictionaryRef, key string) string {
 
 func dictGetNumber(dict corefoundation.CFDictionaryRef, key string) (int64, bool) {
 	k := makeCFString(key)
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(k))
-	v := corefoundation.CFDictionaryGetValue(dict, cfPointer(uintptr(k)))
-	if v == nil {
+	defer cfhandle.Release(uintptr(k))
+	v := cfhandle.DictionaryValue(uintptr(dict), uintptr(k))
+	if v == 0 {
 		return 0, false
 	}
 	ref := corefoundation.CFNumberRef(uintptr(v))
@@ -105,9 +100,9 @@ func dictGetNumber(dict corefoundation.CFDictionaryRef, key string) (int64, bool
 
 func dictGetDictionary(dict corefoundation.CFDictionaryRef, key string) (corefoundation.CFDictionaryRef, bool) {
 	k := makeCFString(key)
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(k))
-	v := corefoundation.CFDictionaryGetValue(dict, cfPointer(uintptr(k)))
-	if v == nil {
+	defer cfhandle.Release(uintptr(k))
+	v := cfhandle.DictionaryValue(uintptr(dict), uintptr(k))
+	if v == 0 {
 		return 0, false
 	}
 	return corefoundation.CFDictionaryRef(uintptr(v)), true
@@ -165,7 +160,7 @@ func listAppWindowsWithOption(appIdentifier string, option coregraphics.CGWindow
 	if windowList == 0 {
 		return nil, fmt.Errorf("CGWindowListCopyWindowInfo returned nil")
 	}
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(windowList))
+	defer cfhandle.Release(uintptr(windowList))
 
 	count := corefoundation.CFArrayGetCount(windowList)
 	var windows []windowInfo

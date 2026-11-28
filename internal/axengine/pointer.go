@@ -3,6 +3,7 @@ package axengine
 import (
 	"context"
 	"fmt"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"math"
 	"os"
 	"strconv"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/tmc/apple/appkit"
-	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/ghostcursor"
@@ -149,7 +149,7 @@ func primeGhostCursor() {
 		if event == 0 {
 			return
 		}
-		defer corefoundation.CFRelease(corefoundation.CFTypeRef(event))
+		defer cfhandle.Release(uintptr(event))
 		loc := coregraphics.CGEventGetLocation(event)
 		_ = ghostcursor.Default().Show(
 			ghostcursor.ScreenPosition(int(math.Round(loc.X)), int(math.Round(loc.Y))),
@@ -436,7 +436,7 @@ func dragScreenPath(points []dragPoint, button int32, curve ghostcursor.CurveSty
 		return fmt.Errorf("failed to create mouse down event")
 	}
 	cgEventPost(cgHIDEventTap, mouseDown)
-	corefoundation.CFRelease(corefoundation.CFTypeRef(mouseDown))
+	cfhandle.Release(uintptr(mouseDown))
 
 	// Once the button is down, every return must release it, or the system
 	// is left mid-drag.
@@ -448,7 +448,7 @@ func dragScreenPath(points []dragPoint, button int32, curve ghostcursor.CurveSty
 			return fmt.Errorf("failed to create mouse up event")
 		}
 		cgEventPost(cgHIDEventTap, mouseUp)
-		corefoundation.CFRelease(corefoundation.CFTypeRef(mouseUp))
+		cfhandle.Release(uintptr(mouseUp))
 		ghostcursor.ReleaseAt(last.X, last.Y)
 		return nil
 	}
@@ -485,7 +485,7 @@ func dragScreenPath(points []dragPoint, button int32, curve ghostcursor.CurveSty
 				return fmt.Errorf("failed to create mouse drag event")
 			}
 			cgEventPost(cgHIDEventTap, dragged)
-			corefoundation.CFRelease(corefoundation.CFTypeRef(dragged))
+			cfhandle.Release(uintptr(dragged))
 			last = dragPoint{X: x, Y: y}
 			if j+1 < len(path) || i+1 < len(points) {
 				time.Sleep(interval)
@@ -570,7 +570,7 @@ func postMouseClickEvent(x, y int, downType, upType, button int32, clickState in
 		cgEventSetIntegerValueField(mouseDown, cgMouseEventClickState, clickState)
 	}
 	cgEventPost(cgHIDEventTap, mouseDown)
-	corefoundation.CFRelease(corefoundation.CFTypeRef(mouseDown))
+	cfhandle.Release(uintptr(mouseDown))
 
 	time.Sleep(50 * time.Millisecond)
 
@@ -582,7 +582,7 @@ func postMouseClickEvent(x, y int, downType, upType, button int32, clickState in
 		cgEventSetIntegerValueField(mouseUp, cgMouseEventClickState, clickState)
 	}
 	cgEventPost(cgHIDEventTap, mouseUp)
-	corefoundation.CFRelease(corefoundation.CFTypeRef(mouseUp))
+	cfhandle.Release(uintptr(mouseUp))
 	return nil
 }
 
@@ -642,7 +642,7 @@ func dragScreenPoint(startX, startY, endX, endY int, button int32, steps int, du
 		return fmt.Errorf("failed to create mouse down event")
 	}
 	cgEventPost(cgHIDEventTap, mouseDown)
-	corefoundation.CFRelease(corefoundation.CFTypeRef(mouseDown))
+	cfhandle.Release(uintptr(mouseDown))
 
 	// Once the button is down, every return must release it, or the system
 	// is left mid-drag.
@@ -654,7 +654,7 @@ func dragScreenPoint(startX, startY, endX, endY int, button int32, steps int, du
 			return fmt.Errorf("failed to create mouse up event")
 		}
 		cgEventPost(cgHIDEventTap, mouseUp)
-		corefoundation.CFRelease(corefoundation.CFTypeRef(mouseUp))
+		cfhandle.Release(uintptr(mouseUp))
 		ghostcursor.ReleaseAt(lastX, lastY)
 		return nil
 	}
@@ -669,7 +669,7 @@ func dragScreenPoint(startX, startY, endX, endY int, button int32, steps int, du
 			return fmt.Errorf("failed to create mouse drag event")
 		}
 		cgEventPost(cgHIDEventTap, dragged)
-		corefoundation.CFRelease(corefoundation.CFTypeRef(dragged))
+		cfhandle.Release(uintptr(dragged))
 		lastX, lastY = x, y
 		if i+1 < len(path) {
 			time.Sleep(interval)
@@ -735,7 +735,7 @@ func scrollScreenPoint(x, y int, direction axuiautomation.ScrollDirection, amoun
 		return fmt.Errorf("failed to create scroll wheel event")
 	}
 	cgEventPost(cgHIDEventTap, evt)
-	corefoundation.CFRelease(corefoundation.CFTypeRef(evt))
+	cfhandle.Release(uintptr(evt))
 	return nil
 }
 

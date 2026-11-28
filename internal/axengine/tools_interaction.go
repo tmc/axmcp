@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/computeruse/magnify"
@@ -384,7 +384,7 @@ func sendKeyComboToPID(pid int32, keyCode uint16, flags coregraphics.CGEventFlag
 	if keyDown == 0 {
 		return fmt.Errorf("failed to create key down event")
 	}
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(keyDown))
+	defer cfhandle.Release(uintptr(keyDown))
 	coregraphics.CGEventSetFlags(keyDown, flags)
 	coregraphics.CGEventPostToPid(pid, keyDown)
 
@@ -394,7 +394,7 @@ func sendKeyComboToPID(pid int32, keyCode uint16, flags coregraphics.CGEventFlag
 	if keyUp == 0 {
 		return fmt.Errorf("failed to create key up event")
 	}
-	defer corefoundation.CFRelease(corefoundation.CFTypeRef(keyUp))
+	defer cfhandle.Release(uintptr(keyUp))
 	coregraphics.CGEventSetFlags(keyUp, flags)
 	coregraphics.CGEventPostToPid(pid, keyUp)
 

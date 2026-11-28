@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -86,13 +87,13 @@ func MkString(s string) uintptr {
 
 func releaseCreatedString(ref uintptr) {
 	if ref != 0 && cfStringCreateWithCString != nil {
-		corefoundation.CFRelease(corefoundation.CFTypeRef(ref))
+		cfhandle.Release(uintptr(ref))
 	}
 }
 
 func releaseCF(ref uintptr) {
 	if ref != 0 {
-		corefoundation.CFRelease(corefoundation.CFTypeRef(ref))
+		cfhandle.Release(uintptr(ref))
 	}
 }
 
@@ -930,7 +931,7 @@ func retainElement(ax uintptr) *Element {
 	if ax == 0 {
 		return nil
 	}
-	corefoundation.CFRetain(corefoundation.CFTypeRef(ax))
+	cfhandle.Retain(uintptr(ax))
 	return newOwnedElement(ax)
 }
 
@@ -1029,7 +1030,7 @@ func (e *Element) Children() []*Element {
 		for i := range res {
 			item := arr.ObjectAtIndex(uint(i))
 			ax := uintptr(item.GetID())
-			corefoundation.CFRetain(corefoundation.CFTypeRef(ax))
+			cfhandle.Retain(uintptr(ax))
 			res[i] = newOwnedElement(ax)
 		}
 		return res
@@ -1118,22 +1119,6 @@ func (e *Element) Query(p QueryParams) []*Element {
 	}
 	visit(e)
 	return res
-}
-
-func BytePtrToString(ptr uintptr) string {
-	if ptr == 0 {
-		return ""
-	}
-	var s strings.Builder
-	for {
-		b := *(*byte)(unsafe.Pointer(ptr))
-		if b == 0 {
-			break
-		}
-		s.WriteByte(b)
-		ptr++
-	}
-	return s.String()
 }
 
 func (e *Element) getStringAttr(attr string) string {
