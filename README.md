@@ -46,16 +46,47 @@ Or turn toolsets on and off dynamically inside a session via `list_toolsets` and
 
 ## Appshots
 
-Capture a running window as immutable accessibility text and an optional PNG with
-`ax_appshot`, `native_appshot`, or `axmcp appshot`. See [appshots](docs/appshots.md)
-for usage.
+Use the standalone `appshot` command to capture accessibility context and an
+optional PNG of one running macOS window.
+
+```sh
+appshot --app com.apple.TextEdit --image omit
+```
+
+`axmcp appshot` accepts the same capture flags. MCP clients can call `ax_appshot`
+on `axmcp` or `native_appshot` on `computer-use-mcp`.
+
+For Go callers, this illustrative function captures the app's focused window
+and writes the formatted context to a caller-provided writer.
+
+```go
+import (
+    "context"
+    "io"
+
+    "github.com/tmc/axmcp/appshot"
+)
+
+func writeAppshot(ctx context.Context, w io.Writer, app string) error {
+    shot, err := appshot.Capture(ctx, app, 0, appshot.Options{Image: appshot.ImageOmit})
+    if err != nil {
+        return err
+    }
+    return appshot.WriteContext(w, shot)
+}
+```
+
+See [Appshots](docs/appshots.md) for permissions, image policies, and export.
+The module also provides [axcmd](axcmd) for embeddable Accessibility CLI
+commands and [ghostcursor](ghostcursor) for animated cursor overlays.
 
 ## Requirements
 
 - macOS with Xcode installed.
 - Command Line Tools available through `xcrun`.
 - Go 1.26 or newer to build from source.
-- Accessibility permission for commands that drive the UI: `axmcp`, `ax`, `xcmcp`, `xc`, `computer-use-mcp`.
+- Accessibility permission for `appshot` and the UI operations in `axmcp`,
+  `ax`, `xcmcp`, `xc`, and `computer-use-mcp`.
 - A booted simulator or connected device for simulator and device workflows.
 
 ## Setup
@@ -67,7 +98,7 @@ Follow these steps in order. Every command is safe to run unattended.
 From a clone of this repo:
 
 ```sh
-go install ./cmd/axmcp ./cmd/xcmcp ./cmd/computer-use-mcp ./cmd/ax ./cmd/xc ./cmd/ascript ./cmd/ascriptmcp
+go install ./cmd/appshot ./cmd/axmcp ./cmd/xcmcp ./cmd/computer-use-mcp ./cmd/ax ./cmd/xc ./cmd/ascript ./cmd/ascriptmcp
 ```
 
 Or directly from the module path without cloning:
@@ -91,10 +122,10 @@ export PATH="$(go env GOPATH)/bin:$PATH"
 Add that line to your shell rc if you want it permanent. Verify:
 
 ```sh
-command -v axmcp xcmcp computer-use-mcp xc ax
+command -v appshot axmcp xcmcp computer-use-mcp xc ax
 ```
 
-Five absolute paths should print. If any are missing, step 1 failed for that binary.
+The command prints the path of each installed binary it finds.
 
 ### 3. Note the absolute binary paths for your MCP client
 
@@ -320,7 +351,7 @@ ascript script /Applications/Finder.app activate
 
 ## Internal layout
 
-This module is command-first. Reusable helpers live under `internal/` and are not intended as a public import surface.
+Implementation packages live under `internal/`.
 
 - `internal/project`: discover Xcode projects, inspect schemes and build settings
 - `internal/xcodebuild`: build and test wrappers
@@ -329,7 +360,6 @@ This module is command-first. Reusable helpers live under `internal/` and are no
 - `internal/devicectl`: physical device management
 - `internal/ui`: macOS Accessibility access and UI screenshots
 - `internal/screen`: screen capture helpers
-- `internal/ghostcursor`: animated cursor overlay for demonstration and recording
 - `internal/computeruse`: shared primitives behind `computer-use-mcp` (app state, input, coords, policy, session, approval, intervention)
 - `internal/crash`: crash report listing and reading
 - `internal/resources`: MCP resource registration
