@@ -26,13 +26,17 @@
 //	}
 //	root.AddCommand(axCmd)
 //
-// For lightweight ax CLI commands without MCP, OCR, or screenshot dependencies,
-// see package github.com/tmc/axmcp/axcmd.
+// # Related packages
+//
+//   - [github.com/tmc/axmcp/appshot] captures and exports window context and images.
+//   - [github.com/tmc/axmcp/axcmd] provides embeddable Accessibility CLI commands.
+//   - [github.com/tmc/axmcp/ghostcursor] draws animated cursor overlays.
 //
 // # Commands
 //
 // The module provides the following entry points:
 //
+//   - cmd/appshot, a CLI for capturing one running macOS window
 //   - cmd/axmcp, a stdio MCP server and CLI for macOS Accessibility automation
 //   - cmd/xcmcp, a stdio MCP server for project inspection, build and test,
 //     simulator control, device control, UI inspection, and Xcode integration
