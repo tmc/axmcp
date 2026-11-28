@@ -7,7 +7,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/tmc/axmcp/internal/purego/objc"
+	"github.com/ebitengine/purego"
+	"github.com/tmc/apple/objc"
 )
 
 var (
@@ -48,7 +49,7 @@ func (s SimDeviceState) String() string {
 func init() {
 	once.Do(func() {
 		var err error
-		coreSimLib, err = objc.Dlopen("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator", objc.RTLD_NOW|objc.RTLD_GLOBAL)
+		coreSimLib, err = purego.Dlopen("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator", purego.RTLD_NOW|purego.RTLD_GLOBAL)
 		if err != nil {
 			slog.Warn("failed to load CoreSimulator", "err", err)
 			return
@@ -62,7 +63,7 @@ func init() {
 		}
 
 		for _, path := range xcodePaths {
-			axTranslLib, err = objc.Dlopen(path, objc.RTLD_NOW|objc.RTLD_GLOBAL)
+			axTranslLib, err = purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_GLOBAL)
 			if err == nil {
 				// verify we loaded it by checking for AXPTranslator class
 				if objc.GetClass("AXPTranslator") != 0 {
@@ -99,11 +100,11 @@ func SharedServiceContext() (SimServiceContext, error) {
 	var errPtr objc.ID
 
 	ctx := objc.Send[objc.ID](objc.ID(cls), objc.Sel("sharedServiceContextForDeveloperDir:error:"),
-		objc.NSString(developerDir), uintptr(unsafe.Pointer(&errPtr)))
+		objc.String(developerDir), unsafe.Pointer(&errPtr))
 
 	if errPtr != 0 {
 		errDesc := objc.Send[objc.ID](errPtr, objc.Sel("localizedDescription"))
-		return SimServiceContext{}, fmt.Errorf("failed to get service context: %s", objc.GoString(errDesc))
+		return SimServiceContext{}, fmt.Errorf("failed to get service context: %s", objc.IDToString(errDesc))
 	}
 
 	if ctx == 0 {
@@ -120,11 +121,11 @@ func (c SimServiceContext) DefaultDeviceSet() (SimDeviceSet, error) {
 	}
 
 	var errPtr objc.ID
-	set := objc.Send[objc.ID](c.id, objc.Sel("defaultDeviceSetWithError:"), uintptr(unsafe.Pointer(&errPtr)))
+	set := objc.Send[objc.ID](c.id, objc.Sel("defaultDeviceSetWithError:"), unsafe.Pointer(&errPtr))
 
 	if errPtr != 0 {
 		errDesc := objc.Send[objc.ID](errPtr, objc.Sel("localizedDescription"))
-		return SimDeviceSet{}, fmt.Errorf("failed to get device set: %s", objc.GoString(errDesc))
+		return SimDeviceSet{}, fmt.Errorf("failed to get device set: %s", objc.IDToString(errDesc))
 	}
 
 	if set == 0 {
@@ -197,7 +198,7 @@ func (d SimDevice) UDID() string {
 		return ""
 	}
 	str := objc.Send[objc.ID](uuid, objc.Sel("UUIDString"))
-	return objc.GoString(str)
+	return objc.IDToString(str)
 }
 
 // Name returns the device's name.
@@ -206,7 +207,7 @@ func (d SimDevice) Name() string {
 		return ""
 	}
 	str := objc.Send[objc.ID](d.id, objc.Sel("name"))
-	return objc.GoString(str)
+	return objc.IDToString(str)
 }
 
 // State returns the device's current state.
@@ -224,7 +225,7 @@ func (d SimDevice) StateString() string {
 		return ""
 	}
 	str := objc.Send[objc.ID](d.id, objc.Sel("stateString"))
-	return objc.GoString(str)
+	return objc.IDToString(str)
 }
 
 // DeviceTypeIdentifier returns the device type identifier.
@@ -233,7 +234,7 @@ func (d SimDevice) DeviceTypeIdentifier() string {
 		return ""
 	}
 	str := objc.Send[objc.ID](d.id, objc.Sel("deviceTypeIdentifier"))
-	return objc.GoString(str)
+	return objc.IDToString(str)
 }
 
 // RuntimeIdentifier returns the runtime identifier.
@@ -242,7 +243,7 @@ func (d SimDevice) RuntimeIdentifier() string {
 		return ""
 	}
 	str := objc.Send[objc.ID](d.id, objc.Sel("runtimeIdentifier"))
-	return objc.GoString(str)
+	return objc.IDToString(str)
 }
 
 // SendAccessibilityRequestAsync sends an accessibility request asynchronously.

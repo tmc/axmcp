@@ -8,7 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/tmc/axmcp/internal/purego/objc"
+	"github.com/tmc/apple/objc"
 )
 
 var (
@@ -107,7 +107,7 @@ func (c *SimDeviceLegacyClient) SendMessage(msg []byte) error {
 		if err != 0 {
 			// Get error description
 			desc := objc.Send[objc.ID](err, objc.Sel("localizedDescription"))
-			done <- fmt.Errorf("HID error: %s", objc.GoString(desc))
+			done <- fmt.Errorf("HID error: %s", objc.IDToString(desc))
 		} else {
 			done <- nil
 		}

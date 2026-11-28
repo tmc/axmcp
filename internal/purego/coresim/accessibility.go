@@ -6,7 +6,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/tmc/axmcp/internal/purego/objc"
+	"github.com/tmc/apple/objc"
 )
 
 // fallbackBridgeDelegateToken is sent to CoreSimulator's accessibility
@@ -170,7 +170,7 @@ func (d SimDevice) FetchChildren(element *AccessibilityElement) ([]*Accessibilit
 		// If not, we might fail delegate usage.
 		token = fallbackBridgeDelegateToken
 	}
-	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.NSString(token))
+	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.String(token))
 
 	// Set raw data
 	if len(element.RawData) > 0 {
@@ -244,7 +244,7 @@ func (d SimDevice) UpgradeElement(element *AccessibilityElement) (*Accessibility
 	if token == "" {
 		token = fallbackBridgeDelegateToken
 	}
-	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.NSString(token))
+	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.String(token))
 
 	objc.Send[objc.ID](request, objc.Sel("setTranslation:"), trans)
 
@@ -278,12 +278,12 @@ func (d SimDevice) GetAccessibilityElementAtPoint(x, y float64, token string) (*
 	pointValue := objc.Send[objc.ID](objc.ID(nsValueClass), objc.Sel("valueWithPoint:"), x, y)
 
 	dictClass := objc.GetClass("NSDictionary")
-	params := objc.Send[objc.ID](objc.ID(dictClass), objc.Sel("dictionaryWithObject:forKey:"), pointValue, objc.NSString("point"))
+	params := objc.Send[objc.ID](objc.ID(dictClass), objc.Sel("dictionaryWithObject:forKey:"), pointValue, objc.String("point"))
 	objc.Send[objc.ID](request, objc.Sel("setParameters:"), params)
 
 	transClass := objc.GetClass("AXPTranslationObject")
 	trans := objc.Send[objc.ID](objc.Send[objc.ID](objc.ID(transClass), objc.Sel("alloc")), objc.Sel("init"))
-	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.NSString(token))
+	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.String(token))
 	objc.Send[objc.ID](request, objc.Sel("setTranslation:"), trans)
 
 	elements, err := d.sendAccessibilityRequest(request)
@@ -327,7 +327,7 @@ func (d SimDevice) PerformAction(element *AccessibilityElement, actionType uint6
 	if token == "" {
 		token = fallbackBridgeDelegateToken
 	}
-	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.NSString(token))
+	objc.Send[objc.ID](trans, objc.Sel("setBridgeDelegateToken:"), objc.String(token))
 
 	// Set Translation on Request
 	objc.Send[objc.ID](request, objc.Sel("setTranslation:"), trans)
@@ -359,7 +359,7 @@ func (d SimDevice) sendAccessibilityRequest(request objc.ID) ([]*AccessibilityEl
 	errObj := objc.Send[objc.ID](resp, objc.Sel("error"))
 	if errObj != 0 {
 		desc := objc.Send[objc.ID](errObj, objc.Sel("localizedDescription"))
-		return nil, fmt.Errorf("accessibility error: %s", objc.GoString(desc))
+		return nil, fmt.Errorf("accessibility error: %s", objc.IDToString(desc))
 	}
 
 	resultData := objc.Send[objc.ID](resp, objc.Sel("resultData"))
@@ -406,13 +406,13 @@ func parseTranslationObject(trans objc.ID) *AccessibilityElement {
 	// Identifier
 	axID := objc.Send[objc.ID](trans, objc.Sel("accessibilityIdentifier"))
 	if axID != 0 {
-		el.AXIdentifier = objc.GoString(axID)
+		el.AXIdentifier = objc.IDToString(axID)
 	}
 
 	// Label
 	axLabel := objc.Send[objc.ID](trans, objc.Sel("accessibilityLabel"))
 	if axLabel != 0 {
-		el.AXLabel = objc.GoString(axLabel)
+		el.AXLabel = objc.IDToString(axLabel)
 	}
 
 	// Value
@@ -420,7 +420,7 @@ func parseTranslationObject(trans objc.ID) *AccessibilityElement {
 	if axValue != 0 {
 		// Value can be string or number
 		desc := objc.Send[objc.ID](axValue, objc.Sel("description"))
-		el.AXValue = objc.GoString(desc)
+		el.AXValue = objc.IDToString(desc)
 	}
 
 	return el

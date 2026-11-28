@@ -12,7 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/tmc/axmcp/internal/purego/objc"
+	"github.com/tmc/apple/objc"
 )
 
 // Exported types for use in accessibility.go
@@ -118,14 +118,30 @@ func InitAXPDelegate() {
 	initDelegateOnce.Do(func() {
 		// Define class
 		cls := objc.GetClass("NSObject")
-		newClsName := "XCMCP_AXPDelegate"
-		newCls := objc.AllocateClassPair(cls, newClsName, 0)
+		lib, err := purego.Dlopen("/usr/lib/libobjc.A.dylib", purego.RTLD_NOW|purego.RTLD_LOCAL)
+		if err != nil {
+			slog.Error("open Objective-C runtime", "error", err)
+			return
+		}
+		defer purego.Dlclose(lib)
+		symbol, err := purego.Dlsym(lib, "objc_allocateClassPair")
+		if err != nil {
+			slog.Error("find Objective-C class allocator", "error", err)
+			return
+		}
+		var allocateClassPair func(objc.Class, string, uintptr) objc.Class
+		purego.RegisterFunc(&allocateClassPair, symbol)
+		newCls := allocateClassPair(cls, "XCMCP_AXPDelegate", 0)
+		if newCls == 0 {
+			slog.Error("allocate accessibility delegate class")
+			return
+		}
 
 		// Method: accessibilityTranslationDelegateBridgeCallbackWithToken:
-		imp := objc.NewCallback(func(self, _cmd, tokenID objc.ID) objc.ID {
-			token := objc.GoString(tokenID)
+		imp := objc.NewIMP(func(self objc.ID, _cmd objc.SEL, tokenID objc.ID) objc.ID {
+			token := objc.IDToString(tokenID)
 
-			blk := objc.NewBlock(func(blk, req objc.ID) objc.ID {
+			blk := objc.NewBlock(func(blk objc.Block, req objc.ID) objc.ID {
 				val, ok := tokenMap.Load(token)
 				if !ok {
 					return 0
@@ -145,7 +161,7 @@ func InitAXPDelegate() {
 		// Method: accessibilityTranslationConvertPlatformFrameToSystem:withToken:
 		// We implement this to avoid crash. We don't care about correctness for now (return garbage/0).
 		// Signature involves structs. We try returning 0 (which might zero-out d0, effectively returning {{0,0},{0,0}}).
-		impConvert := objc.NewCallback(func(self, _cmd objc.ID, framePtr unsafe.Pointer, tokenID objc.ID) int {
+		impConvert := objc.NewIMP(func(self objc.ID, _cmd objc.SEL, framePtr unsafe.Pointer, tokenID objc.ID) int {
 			return 0
 		})
 		// Signature: Return Struct, Self, Sel, Arg Struct, Arg ID
@@ -154,7 +170,7 @@ func InitAXPDelegate() {
 		objc.AddMethod(newCls, objc.Sel("accessibilityTranslationConvertPlatformFrameToSystem:withToken:"), impConvert, "{CGRect={CGPoint=dd}{CGSize=dd}}@:{CGRect={CGPoint=dd}{CGSize=dd}}@")
 
 		// Method: accessibilityTranslationRootParentWithToken:
-		impRoot := objc.NewCallback(func(self, _cmd, tokenID objc.ID) objc.ID {
+		impRoot := objc.NewIMP(func(self objc.ID, _cmd objc.SEL, tokenID objc.ID) objc.ID {
 			return 0
 		})
 		objc.AddMethod(newCls, objc.Sel("accessibilityTranslationRootParentWithToken:"), impRoot, "@@:@")
@@ -217,7 +233,7 @@ func (d SimDevice) SendAccessibilityRequestID(requestID objc.ID) (objc.ID, error
 
 	done := make(chan objc.ID, 1)
 
-	invoke := objc.NewCallback(func(_ uintptr, response objc.ID) {
+	invoke := purego.NewCallback(func(_ uintptr, response objc.ID) {
 		done <- response
 	})
 
