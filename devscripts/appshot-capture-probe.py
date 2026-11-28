@@ -31,7 +31,7 @@ def main():
     replacements = {}
     identities = {'devscripts/appshot-capture-probe.py': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     pairs = [
-        ('internal/appshot/capture_darwin.go', 'appshot_capture_probe.go'),
+        ('internal/appshot/core/capture_darwin.go', 'appshot_capture_probe.go'),
         ('cmd/axmcp/appshot_test.go', 'appshot_transport_probe_test.go'),
     ]
     for original, snippet in pairs:
