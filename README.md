@@ -362,7 +362,7 @@ Implementation packages live under `internal/`.
 - `internal/screen`: screen capture helpers
 - `internal/computeruse`: shared primitives behind `computer-use-mcp` (app state, input, coords, policy, session, approval, intervention)
 - `internal/crash`: crash report listing and reading
-- `internal/resources`: MCP resource registration
+- `internal/xcmcp/resources`: xcmcp resource registration
 - `internal/sdef`: parser for AppleScript scripting definitions
 - `internal/altool` and `internal/asc`: App Store Connect helpers
 
