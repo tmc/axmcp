@@ -1,0 +1,176 @@
+package axmcp_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spf13/cobra"
+	"github.com/tmc/axmcp"
+)
+
+func TestResolveTools(t *testing.T) {
+	tests := []struct {
+		name    string
+		opts    []axmcp.ToolOption
+		want    []axmcp.Tool
+		wantErr bool
+	}{
+		{
+			name: "default all",
+			want: axmcp.AllTools(),
+		},
+		{
+			name: "single group",
+			opts: []axmcp.ToolOption{axmcp.WithGroups(axmcp.GroupCapture)},
+			want: []axmcp.Tool{axmcp.ToolScreenshot, axmcp.ToolAppshot, axmcp.ToolActionScreenshot},
+		},
+		{
+			name: "groups and tools deduplicated with exclude",
+			opts: []axmcp.ToolOption{
+				axmcp.WithGroups(axmcp.GroupMenu),
+				axmcp.WithTools(axmcp.ToolMenuRead, axmcp.ToolApps),
+				axmcp.WithExcludeTools(axmcp.ToolMenu),
+			},
+			want: []axmcp.Tool{axmcp.ToolMenuRead, axmcp.ToolApps},
+		},
+		{
+			name:    "unknown tool",
+			opts:    []axmcp.ToolOption{axmcp.WithTools("ax_nope")},
+			wantErr: true,
+		},
+		{
+			name:    "unknown group",
+			opts:    []axmcp.ToolOption{axmcp.WithGroups("nope")},
+			wantErr: true,
+		},
+		{
+			name:    "unknown exclude",
+			opts:    []axmcp.ToolOption{axmcp.WithExcludeTools("ax_nope")},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := axmcp.ResolveTools(tt.opts...)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ResolveTools() err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && !slices.Equal(got, tt.want) {
+				t.Fatalf("ResolveTools() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRegisterToolsSubsetOverMCP(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "embed-test", Version: "0.0.1"}, nil)
+	err := axmcp.RegisterTools(server,
+		axmcp.WithTools(axmcp.ToolApps, axmcp.ToolTree, axmcp.ToolFind),
+	)
+	if err != nil {
+		t.Fatalf("RegisterTools: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverTransport, nil)
+	if err != nil {
+		t.Fatalf("server.Connect: %v", err)
+	}
+	defer serverSession.Close()
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0.0.1"}, nil)
+	clientSession, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatalf("client.Connect: %v", err)
+	}
+	defer clientSession.Close()
+
+	res, err := clientSession.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+	var names []string
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+	}
+	slices.Sort(names)
+	want := []string{"ax_apps", "ax_find", "ax_tree"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("registered MCP tools = %v, want %v", names, want)
+	}
+}
+
+func TestRegisterAllToolsOverMCP(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "all-test", Version: "0.0.1"}, nil)
+	if err := axmcp.RegisterTools(server); err != nil {
+		t.Fatalf("RegisterTools: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverTransport, nil)
+	if err != nil {
+		t.Fatalf("server.Connect: %v", err)
+	}
+	defer serverSession.Close()
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0.0.1"}, nil)
+	clientSession, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatalf("client.Connect: %v", err)
+	}
+	defer clientSession.Close()
+
+	res, err := clientSession.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+	if len(res.Tools) != len(axmcp.AllTools()) {
+		t.Fatalf("registered %d MCP tools, want %d", len(res.Tools), len(axmcp.AllTools()))
+	}
+}
+
+func TestRegisterToolsNilServer(t *testing.T) {
+	if err := axmcp.RegisterTools(nil); err == nil {
+		t.Fatal("RegisterTools(nil) = nil, want error")
+	}
+}
+
+func TestEmbedCLICommands(t *testing.T) {
+	host := &cobra.Command{Use: "mycli"}
+	sub, err := axmcp.NewCommand(
+		axmcp.WithUse("ax"),
+		axmcp.WithCommands(axmcp.CommandApps, axmcp.CommandTree, axmcp.CommandAppshot),
+	)
+	if err != nil {
+		t.Fatalf("NewCommand: %v", err)
+	}
+	host.AddCommand(sub)
+
+	if sub.Name() != "ax" {
+		t.Fatalf("sub.Name() = %q, want %q", sub.Name(), "ax")
+	}
+	var names []string
+	for _, c := range sub.Commands() {
+		names = append(names, c.Name())
+	}
+	want := []string{"apps", "appshot", "tree"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("subcommands = %v, want %v", names, want)
+	}
+}
+
+func TestResolveCommandsErrors(t *testing.T) {
+	if _, err := axmcp.ResolveCommands(axmcp.WithCommands("bogus")); err == nil {
+		t.Fatal("ResolveCommands(bogus) = nil, want error")
+	}
+	if _, err := axmcp.ResolveCommands(axmcp.WithExcludeCommands("bogus")); err == nil {
+		t.Fatal("ResolveCommands(exclude bogus) = nil, want error")
+	}
+}

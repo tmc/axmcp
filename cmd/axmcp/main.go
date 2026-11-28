@@ -22,6 +22,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/foundation"
+	"github.com/tmc/axmcp"
+	"github.com/tmc/axmcp/internal/axengine"
 	"github.com/tmc/axmcp/internal/buildversion"
 	"github.com/tmc/axmcp/internal/cmdflag"
 	"github.com/tmc/axmcp/internal/ghostcursor"
@@ -74,6 +76,7 @@ func configureLogging(verbose bool) error {
 	setDiagFd(int(f.Fd()))
 	w := io.MultiWriter(os.Stderr, f)
 	diagnosticWriter = w
+	axmcp.SetDiagnosticWriter(w)
 	log.SetOutput(w)
 
 	logLevel := slog.LevelWarn
@@ -182,12 +185,12 @@ func tryDirectWindowScreenshot(args []string) bool {
 		return false
 	}
 	diagf("axmcp: trying direct screenshot fast path for %q\n", app)
-	png, err := captureWindowByName(app)
+	png, err := axengine.CaptureWindowByName(app)
 	if err != nil {
 		diagf("axmcp: direct screenshot fast path failed: %v; falling back to app-backed flow\n", err)
 		return false
 	}
-	if err := writeScreenshot(out, png); err != nil {
+	if err := axengine.WriteScreenshot(out, png); err != nil {
 		diagf("axmcp: direct screenshot write failed: %v\n", err)
 		os.Exit(1)
 	}
@@ -233,6 +236,29 @@ func appIdentity() (string, string) {
 	return name, "dev.tmc." + idName
 }
 
+func runCLI() {
+	root, err := axmcp.NewCommand()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "axmcp: %v\n", err)
+		os.Exit(1)
+	}
+	root.Short = "Accessibility automation CLI (MCP server when stdin is not a TTY)"
+	// Flags handled early in main() before macgo; declare here so cobra
+	// doesn't reject them as unknown flags.
+	root.PersistentFlags().BoolP("verbose", "v", false, "enable verbose debug logging")
+	root.PersistentFlags().Bool("ghost-cursor", true, "draw the ghost cursor overlay for pointer actions")
+	root.PersistentFlags().Bool("eyecandy", true, "enable ghost cursor eyecandy effects")
+
+	axmcp.SetCLIVisibility(true, axengine.DefaultCLIVisibilityDelay)
+	if err := root.Execute(); err != nil {
+		ui.WaitForWindows()
+		os.Exit(1)
+	}
+	axmcp.WaitForVisualFeedback()
+	ui.WaitForWindows()
+	os.Exit(0)
+}
+
 func main() {
 	installAtexitHandler()
 	runtime.LockOSThread()
@@ -276,7 +302,7 @@ func main() {
 	}
 	if len(args) > 0 && args[0] == "appshot" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		err := runAppshotCLI(ctx, args[1:], os.Stdout, os.Stderr)
+		err := axengine.RunAppshotCLI(ctx, args[1:], os.Stdout, os.Stderr)
 		stop()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -292,13 +318,13 @@ func main() {
 	}
 
 	eyecandy := ghostcursor.EyecandyConfig{
-		SharingVisible: envFlag("ux.ghostcursor.sharing_visible", true),
+		SharingVisible: axengine.EnvFlag("ux.ghostcursor.sharing_visible", true),
 	}
-	eyecandy.RippleOnClick = eyecandyEnabled && envFlag("ux.ghostcursor.ripple_on_click", false)
-	eyecandy.CometTrail = eyecandyEnabled && envFlag("ux.ghostcursor.comet_trail", false)
-	eyecandy.VelocityTilt = eyecandyEnabled && envFlag("ux.ghostcursor.velocity_tilt", false)
-	eyecandy.HolographicOCR = eyecandyEnabled && envFlag("ux.ghostcursor.holographic_ocr", false)
-	eyecandy.LiquidLens = eyecandyEnabled && envFlag("ux.ghostcursor.liquid_lens", false)
+	eyecandy.RippleOnClick = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.ripple_on_click", false)
+	eyecandy.CometTrail = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.comet_trail", false)
+	eyecandy.VelocityTilt = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.velocity_tilt", false)
+	eyecandy.HolographicOCR = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.holographic_ocr", false)
+	eyecandy.LiquidLens = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.liquid_lens", false)
 	ghostcursor.Configure(ghostcursor.Config{
 		Enabled:  ghostCursorEnabled,
 		Theme:    ghostcursor.ThemeCodex,
@@ -314,7 +340,9 @@ func main() {
 		},
 	})
 
-	registerAXTools(server)
+	if err := axmcp.RegisterTools(server); err != nil {
+		log.Fatalf("register ax tools: %v", err)
+	}
 
 	// Initialize AppKit — required for NSWindow, buttons, and DispatchMainSafe.
 	app := appkit.GetNSApplicationClass().SharedApplication()
@@ -357,12 +385,12 @@ func main() {
 		"axmcp server",
 	)
 
-	stdinTTY := isTTY()
+	stdinTTY := axengine.IsTTY()
 	cliMode := shouldRunCLI(stdinTTY, args)
 	serverTransport := stdioTransport
 
 	if cliMode {
-		accessibilityWait = 30 * time.Second
+		axmcp.SetAccessibilityWait(30 * time.Second)
 		// Run CLI in goroutine so main thread can drive the AppKit run loop.
 		go func() {
 			diagf("axmcp: CLI goroutine started\n")
