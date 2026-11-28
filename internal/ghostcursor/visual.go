@@ -241,6 +241,29 @@ func cgColor(red, green, blue, alpha float64) coregraphics.CGColorRef {
 	return coregraphics.CGColorCreateSRGB(red, green, blue, alpha)
 }
 
+func releaseCGColor(color coregraphics.CGColorRef) {
+	if color != 0 {
+		coregraphics.CGColorRelease(color)
+	}
+}
+
+func setCGColor(apply func(coregraphics.CGColorRef), red, green, blue, alpha float64) {
+	color := cgColor(red, green, blue, alpha)
+	defer releaseCGColor(color)
+	apply(color)
+}
+
+func releaseCGPath(path coregraphics.CGPathRef) {
+	if path != 0 {
+		coregraphics.CGPathRelease(path)
+	}
+}
+
+func setCGPath(apply func(coregraphics.CGPathRef), path coregraphics.CGPathRef) {
+	defer releaseCGPath(path)
+	apply(path)
+}
+
 func (c *Controller) renderActivityChange(token uint64, prev, next ActivityState) {
 	if token != c.visualSeq.Load() {
 		return
@@ -277,7 +300,7 @@ func (c *Controller) applyActivity(activity ActivityState) {
 		c.applyTypingActivity()
 		return
 	}
-	c.applyVisualState(visualStateForTuning(c.palette, c.tuning, activity, c.moveGlowFactor(activity)))
+	c.applyVisualState(visualStateForTuning(c.currentPalette(), c.tuning, activity, c.moveGlowFactor(activity)))
 }
 
 func (c *Controller) applyActivityAnimated(activity ActivityState, duration time.Duration) {
@@ -304,7 +327,9 @@ func (c *Controller) applyVectorVisual(visual cursorVisualState) {
 	clearCursorLayer(c.dot)
 	tokens := visual.tokens
 	bodyPath := cursorPath(tokens.bodyScale)
+	defer releaseCGPath(bodyPath)
 	fogPath := cursorFogPath(tokens.fogScale)
+	defer releaseCGPath(fogPath)
 	c.applyFog(fogPath, tokens, visual.spriteActivity)
 	if c.aura.ID != 0 {
 		c.aura.SetFrame(windowFrame())
@@ -314,10 +339,10 @@ func (c *Controller) applyVectorVisual(visual cursorVisualState) {
 		if c.fog.GetID() != 0 {
 			fillAlpha *= 0.30
 		}
-		c.aura.SetFillColor(cgColor(visual.fogRed, visual.fogGreen, visual.fogBlue, fillAlpha))
+		setCGColor(c.aura.SetFillColor, visual.fogRed, visual.fogGreen, visual.fogBlue, fillAlpha)
 		c.aura.SetStrokeColor(0)
 		c.aura.SetLineWidth(0)
-		c.aura.SetShadowColor(cgColor(visual.fogRed, visual.fogGreen, visual.fogBlue, 1))
+		setCGColor(c.aura.SetShadowColor, visual.fogRed, visual.fogGreen, visual.fogBlue, 1)
 		c.aura.SetShadowOpacity(float32(tokens.fogShadowAlpha))
 		c.aura.SetShadowRadius(tokens.fogShadowBlur)
 		c.aura.SetShadowOffset(corefoundation.CGSize{})
@@ -326,7 +351,7 @@ func (c *Controller) applyVectorVisual(visual cursorVisualState) {
 	c.halo.SetFrame(windowFrame())
 	c.halo.SetPath(bodyPath)
 	c.halo.SetOpacity(1)
-	c.halo.SetFillColor(cgColor(visual.bodyRed, visual.bodyGreen, visual.bodyBlue, tokens.bodyAlpha))
+	setCGColor(c.halo.SetFillColor, visual.bodyRed, visual.bodyGreen, visual.bodyBlue, tokens.bodyAlpha)
 	c.halo.SetStrokeColor(0)
 	c.halo.SetLineWidth(0)
 	c.halo.SetShadowColor(0)
@@ -339,7 +364,7 @@ func (c *Controller) applyVectorVisual(visual cursorVisualState) {
 	c.dot.SetPath(bodyPath)
 	c.dot.SetOpacity(1)
 	c.dot.SetFillColor(0)
-	c.dot.SetStrokeColor(cgColor(visual.outlineRed, visual.outlineGreen, visual.outlineBlue, tokens.outlineAlpha))
+	setCGColor(c.dot.SetStrokeColor, visual.outlineRed, visual.outlineGreen, visual.outlineBlue, tokens.outlineAlpha)
 	c.dot.SetLineWidth(tokens.outlineWidth)
 	c.dot.SetShadowOpacity(0)
 }
@@ -349,34 +374,39 @@ func (c *Controller) applyTypingActivity() {
 	clearCursorLayer(c.aura)
 	clearCursorLayer(c.halo)
 	clearCursorLayer(c.dot)
+	p := c.currentPalette()
 	outer := roundedRectPath(roundedRectFrame(12, 28), 6)
+	defer releaseCGPath(outer)
 	inner := roundedRectPath(roundedRectFrame(5, 22), 2.5)
+	defer releaseCGPath(inner)
 	if c.aura.ID != 0 {
 		frame := roundedRectFrame(18, 32)
+		auraPath := roundedRectPath(frame, 9)
+		defer releaseCGPath(auraPath)
 		c.aura.SetFrame(windowFrame())
-		c.aura.SetPath(roundedRectPath(frame, 9))
+		c.aura.SetPath(auraPath)
 		c.aura.SetOpacity(1)
-		c.aura.SetFillColor(cgColor(c.palette.haloRed, c.palette.haloGreen, c.palette.haloBlue, 0.16))
-		c.aura.SetStrokeColor(cgColor(c.palette.borderRed, c.palette.borderGreen, c.palette.borderBlue, 0.28))
+		setCGColor(c.aura.SetFillColor, p.haloRed, p.haloGreen, p.haloBlue, 0.16)
+		setCGColor(c.aura.SetStrokeColor, p.borderRed, p.borderGreen, p.borderBlue, 0.28)
 		c.aura.SetLineWidth(2.25)
-		c.aura.SetShadowColor(cgColor(c.palette.borderRed, c.palette.borderGreen, c.palette.borderBlue, 0.96))
+		setCGColor(c.aura.SetShadowColor, p.borderRed, p.borderGreen, p.borderBlue, 0.96)
 		c.aura.SetShadowOpacity(0.78)
 		c.aura.SetShadowRadius(12)
 		c.aura.SetShadowOffset(corefoundation.CGSize{})
-		c.aura.SetShadowPath(roundedRectPath(frame, 9))
+		c.aura.SetShadowPath(auraPath)
 	}
 	c.halo.SetFrame(windowFrame())
 	c.halo.SetPath(outer)
 	c.halo.SetOpacity(1)
-	c.halo.SetFillColor(cgColor(c.palette.haloRed, c.palette.haloGreen, c.palette.haloBlue, 0.12))
-	c.halo.SetStrokeColor(cgColor(c.palette.borderRed, c.palette.borderGreen, c.palette.borderBlue, 0.98))
+	setCGColor(c.halo.SetFillColor, p.haloRed, p.haloGreen, p.haloBlue, 0.12)
+	setCGColor(c.halo.SetStrokeColor, p.borderRed, p.borderGreen, p.borderBlue, 0.98)
 	c.halo.SetLineWidth(2.5)
 	c.halo.SetShadowOpacity(0)
 
 	c.dot.SetFrame(windowFrame())
 	c.dot.SetPath(inner)
 	c.dot.SetOpacity(1)
-	c.dot.SetFillColor(cgColor(c.palette.dotRed, c.palette.dotGreen, c.palette.dotBlue, 0.99))
+	setCGColor(c.dot.SetFillColor, p.dotRed, p.dotGreen, p.dotBlue, 0.99)
 	c.dot.SetStrokeColor(0)
 	c.dot.SetLineWidth(0)
 	c.dot.SetShadowOpacity(0)
@@ -410,7 +440,7 @@ func (c *Controller) applyFog(path coregraphics.CGPathRef, tokens cursorTokens, 
 	}
 	if c.fogMask.ID != 0 {
 		c.fogMask.SetFrame(windowFrame())
-		c.fogMask.SetFillColor(cgColor(1, 1, 1, 1))
+		setCGColor(c.fogMask.SetFillColor, 1, 1, 1, 1)
 		c.fogMask.SetStrokeColor(0)
 		c.fogMask.SetLineWidth(0)
 		c.fogMask.SetPath(path)

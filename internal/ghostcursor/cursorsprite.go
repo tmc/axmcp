@@ -86,11 +86,12 @@ func (c *Controller) applySpriteVisual(visual cursorVisualState) bool {
 	}
 	tokens := visual.tokens
 	fogPath := cursorPath(tokens.fogScale)
+	defer releaseCGPath(fogPath)
 
 	c.applyFog(fogPath, tokens, visual.spriteActivity)
 	applyCursorLayer(c.aura, sprites.aura, sprites.fogMask.frame(tokens.fogScale), fogSpriteOpacity(visual.spriteActivity, tokens))
 	if c.fog.GetID() == 0 {
-		c.aura.SetShadowColor(cgColor(visual.fogRed, visual.fogGreen, visual.fogBlue, 1))
+		setCGColor(c.aura.SetShadowColor, visual.fogRed, visual.fogGreen, visual.fogBlue, 1)
 		c.aura.SetShadowOpacity(float32(tokens.fogShadowAlpha))
 		c.aura.SetShadowRadius(tokens.fogShadowBlur)
 	} else {
@@ -102,15 +103,16 @@ func (c *Controller) applySpriteVisual(visual cursorVisualState) bool {
 	c.aura.SetShadowPath(0)
 
 	bodyPath := cursorPath(tokens.bodyScale)
+	defer releaseCGPath(bodyPath)
 	clearCursorLayer(c.halo)
 	c.halo.SetFrame(windowFrame())
 	c.halo.SetPath(bodyPath)
 	c.halo.SetOpacity(1)
-	c.halo.SetFillColor(cgColor(visual.bodyRed, visual.bodyGreen, visual.bodyBlue, tokens.bodyAlpha))
+	setCGColor(c.halo.SetFillColor, visual.bodyRed, visual.bodyGreen, visual.bodyBlue, tokens.bodyAlpha)
 	c.halo.SetStrokeColor(0)
 	c.halo.SetLineWidth(0)
 	if c.fog.GetID() == 0 {
-		c.halo.SetShadowColor(cgColor(visual.fogRed, visual.fogGreen, visual.fogBlue, 1))
+		setCGColor(c.halo.SetShadowColor, visual.fogRed, visual.fogGreen, visual.fogBlue, 1)
 		c.halo.SetShadowOpacity(float32(tokens.bodyShadowAlpha))
 		c.halo.SetShadowRadius(tokens.bodyShadowBlur)
 	} else {
@@ -126,7 +128,7 @@ func (c *Controller) applySpriteVisual(visual cursorVisualState) bool {
 	c.dot.SetPath(bodyPath)
 	c.dot.SetOpacity(1)
 	c.dot.SetFillColor(0)
-	c.dot.SetStrokeColor(cgColor(visual.outlineRed, visual.outlineGreen, visual.outlineBlue, tokens.outlineAlpha))
+	setCGColor(c.dot.SetStrokeColor, visual.outlineRed, visual.outlineGreen, visual.outlineBlue, tokens.outlineAlpha)
 	c.dot.SetLineWidth(tokens.outlineWidth)
 	c.dot.SetShadowOpacity(0)
 	c.dot.SetShadowPath(0)
@@ -176,7 +178,7 @@ func (c *Controller) cursorSprites(activity ActivityState) (cursorSpriteSet, boo
 	if sprites, ok := c.cache[activity]; ok {
 		return sprites, true
 	}
-	sprites, err := buildCursorSprites(c.palette, activity)
+	sprites, err := buildCursorSprites(c.currentPalette(), activity)
 	if err != nil {
 		return cursorSpriteSet{}, false
 	}

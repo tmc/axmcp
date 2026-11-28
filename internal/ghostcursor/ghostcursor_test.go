@@ -3,10 +3,12 @@ package ghostcursor
 import (
 	"math"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/tmc/apple/appkit"
+	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/coregraphics"
 )
 
@@ -151,8 +153,12 @@ func TestBaseArrowPathGeometryMatchesWideSilhouette(t *testing.T) {
 }
 
 func TestCursorFogPathExtendsBeyondBody(t *testing.T) {
-	body := coregraphics.CGPathGetBoundingBox(cursorPath(1))
-	fog := coregraphics.CGPathGetBoundingBox(cursorFogPath(1))
+	bodyPath := cursorPath(1)
+	defer releaseCGPath(bodyPath)
+	fogPath := cursorFogPath(1)
+	defer releaseCGPath(fogPath)
+	body := coregraphics.CGPathGetBoundingBox(bodyPath)
+	fog := coregraphics.CGPathGetBoundingBox(fogPath)
 	if fog.Size.Width <= body.Size.Width {
 		t.Fatalf("fog width = %v, body width = %v, want wider fog envelope", fog.Size.Width, body.Size.Width)
 	}
@@ -704,4 +710,89 @@ func TestDetectPaletteFallsBackToParentPID(t *testing.T) {
 	if got != want {
 		t.Fatalf("detectPalette(fallback) = %#v, want %#v", got, want)
 	}
+}
+
+func TestControllerConfigureConcurrentPaletteReads(t *testing.T) {
+	c := New(Config{
+		Enabled: true,
+		Theme:   ThemeCodex,
+		Eyecandy: EyecandyConfig{
+			SharingVisible: true,
+		},
+	})
+	themes := []Theme{ThemeCodex, ThemeClaude, ThemeNeutral}
+
+	var wg sync.WaitGroup
+	const workers = 4
+	const iters = 200
+
+	for w := 0; w < workers; w++ {
+		wg.Add(2)
+		go func(id int) {
+			defer wg.Done()
+			for i := 0; i < iters; i++ {
+				c.Configure(Config{
+					Enabled: (i+id)%2 == 0,
+					Theme:   themes[(i+id)%len(themes)],
+					Eyecandy: EyecandyConfig{
+						SharingVisible: i%2 == 0,
+					},
+				})
+			}
+		}(w)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < iters; i++ {
+				p := c.currentPalette()
+				if p == (palette{}) {
+					t.Errorf("currentPalette() returned zero palette")
+					return
+				}
+				_ = c.Enabled()
+				_ = c.overlaySharingType()
+			}
+		}()
+	}
+	wg.Wait()
+	c.Close()
+}
+
+func TestCoreGraphicsHandleCreateAndRelease(t *testing.T) {
+	for i := 0; i < 64; i++ {
+		p := cursorPath(1.0 + float64(i%3)*0.1)
+		if p == 0 {
+			t.Fatal("cursorPath returned zero ref")
+		}
+		releaseCGPath(p)
+
+		fog := cursorFogPath(1.1)
+		if fog == 0 {
+			t.Fatal("cursorFogPath returned zero ref")
+		}
+		releaseCGPath(fog)
+
+		rr := roundedRectPath(corefoundation.CGRect{
+			Origin: corefoundation.CGPoint{X: 2, Y: 2},
+			Size:   corefoundation.CGSize{Width: 12, Height: 24},
+		}, 4)
+		if rr == 0 {
+			t.Fatal("roundedRectPath returned zero ref")
+		}
+		releaseCGPath(rr)
+
+		el := ellipsePath(circleFrame(16))
+		if el == 0 {
+			t.Fatal("ellipsePath returned zero ref")
+		}
+		releaseCGPath(el)
+
+		col := cgColor(0.5, 0.6, 0.7, 0.8)
+		if col == 0 {
+			t.Fatal("cgColor returned zero ref")
+		}
+		releaseCGColor(col)
+	}
+	// Releasing zero handles must be a safe no-op.
+	releaseCGPath(0)
+	releaseCGColor(0)
 }

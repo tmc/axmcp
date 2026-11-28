@@ -259,6 +259,7 @@ func cursorPath(scale float64) coregraphics.CGPathRef {
 
 func cursorFogPath(scale float64) coregraphics.CGPathRef {
 	body := cursorPath(scale)
+	defer releaseCGPath(body)
 	strokeWidth := math.Max(2.2, 4.0*scale)
 	stroked := coregraphics.CGPathCreateCopyByStrokingPath(
 		body,
@@ -268,6 +269,7 @@ func cursorFogPath(scale float64) coregraphics.CGPathRef {
 		coregraphics.KCGLineJoinRound,
 		10,
 	)
+	defer releaseCGPath(stroked)
 	path := coregraphics.CGPathCreateMutable()
 	coregraphics.CGPathAddPath(path, nil, body)
 	if stroked != 0 {

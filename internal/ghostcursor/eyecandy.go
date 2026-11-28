@@ -29,20 +29,21 @@ func (c *Controller) playRipple() {
 	if c.root.ID == 0 {
 		return
 	}
+	p := c.currentPalette()
 	primary := quartzcore.NewCAShapeLayer()
 	primary.SetFillColor(0)
-	primary.SetStrokeColor(cgColor(c.palette.borderRed, c.palette.borderGreen, c.palette.borderBlue, 0.94))
+	setCGColor(primary.SetStrokeColor, p.borderRed, p.borderGreen, p.borderBlue, 0.94)
 	primary.SetLineWidth(2.8)
 	primary.SetOpacity(0.9)
-	primary.SetPath(ellipsePath(circleFrame(16)))
+	setCGPath(primary.SetPath, ellipsePath(circleFrame(16)))
 	c.root.AddSublayer(primary)
 
 	secondary := quartzcore.NewCAShapeLayer()
 	secondary.SetFillColor(0)
-	secondary.SetStrokeColor(cgColor(c.palette.dotRed, c.palette.dotGreen, c.palette.dotBlue, 0.65))
+	setCGColor(secondary.SetStrokeColor, p.dotRed, p.dotGreen, p.dotBlue, 0.65)
 	secondary.SetLineWidth(1.5)
 	secondary.SetOpacity(0.55)
-	secondary.SetPath(ellipsePath(circleFrame(10)))
+	setCGPath(secondary.SetPath, ellipsePath(circleFrame(10)))
 	c.root.AddSublayer(secondary)
 
 	go func(outer, inner quartzcore.CAShapeLayer) {
@@ -58,9 +59,9 @@ func (c *Controller) playRipple() {
 			outerAlpha := 0.90 * (1 - progress)
 			innerAlpha := 0.55 * (1 - progress*0.9)
 			runOnMain(func() {
-				outer.SetPath(ellipsePath(circleFrame(outerSize)))
+				setCGPath(outer.SetPath, ellipsePath(circleFrame(outerSize)))
 				outer.SetOpacity(float32(outerAlpha))
-				inner.SetPath(ellipsePath(circleFrame(innerSize)))
+				setCGPath(inner.SetPath, ellipsePath(circleFrame(innerSize)))
 				inner.SetOpacity(float32(innerAlpha))
 			})
 			time.Sleep(sleep)

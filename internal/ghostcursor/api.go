@@ -219,7 +219,7 @@ func FlashCaptureRect(rect corefoundation.CGRect) {
 	if rect.Size.Width <= 0 || rect.Size.Height <= 0 {
 		return
 	}
-	p := defaultController.palette
+	p := defaultController.currentPalette()
 	go flashRect(rect, p, captureFlashTime)
 }
 

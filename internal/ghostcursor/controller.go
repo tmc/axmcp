@@ -32,8 +32,8 @@ type Controller struct {
 	mu         sync.Mutex
 	enabled    bool
 	seq        atomic.Uint64
-	swaySeq    atomic.Uint64
 	visualSeq  atomic.Uint64
+	hasWindow  atomic.Bool
 	current    Position
 	hasCursor  bool
 	visible    bool
@@ -82,13 +82,15 @@ func New(cfg Config) *Controller {
 // Close releases AppKit and monitoring resources held by the controller.
 func (c *Controller) Close() {
 	c.seq.Add(1)
-	c.stopIdleSway()
 	c.mu.Lock()
 	c.enabled = false
 	c.hasCursor = false
 	c.visible = false
 	c.mu.Unlock()
 
+	if !c.hasWindow.Load() {
+		return
+	}
 	runOnMain(func() {
 		c.stopObservers()
 		if c.win.GetID() == 0 {
@@ -97,6 +99,7 @@ func (c *Controller) Close() {
 		c.win.OrderOut(nil)
 		c.win.Close()
 		c.win = appkit.NSWindow{}
+		c.hasWindow.Store(false)
 		c.aura = quartzcore.CAShapeLayer{}
 		c.dot = quartzcore.CAShapeLayer{}
 		c.halo = quartzcore.CAShapeLayer{}
@@ -126,11 +129,20 @@ func (c *Controller) Configure(cfg Config) {
 		c.Hide()
 		return
 	}
+	if !c.hasWindow.Load() {
+		return
+	}
 	runOnMain(func() {
 		if c.win.GetID() != 0 {
 			c.win.SetSharingType(c.overlaySharingType())
 		}
 	})
+}
+
+func (c *Controller) currentPalette() palette {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.palette
 }
 
 func (c *Controller) Enabled() bool {
@@ -168,7 +180,6 @@ func (c *Controller) Show(pos Position, activity ActivityState, hideAfter time.D
 		c.win.OrderFrontRegardless()
 		c.maybeTriggerRipple(prevActivity, activity)
 	})
-	c.syncIdleSway(seq, activity)
 	if hideAfter > 0 {
 		c.hideAfter(seq, hideAfter)
 	}
@@ -184,7 +195,6 @@ func (c *Controller) SetActivity(activity ActivityState) error {
 	}
 	prevActivity := c.activity
 	c.activity = activity
-	seq := c.seq.Load()
 	c.mu.Unlock()
 	visualSeq := c.visualSeq.Add(1)
 
@@ -196,7 +206,6 @@ func (c *Controller) SetActivity(activity ActivityState) error {
 		c.win.OrderFrontRegardless()
 		c.maybeTriggerRipple(prevActivity, activity)
 	})
-	c.syncIdleSway(seq, activity)
 	return nil
 }
 
@@ -266,10 +275,12 @@ func (c *Controller) MoveTo(ctx context.Context, pos Position, opts MoveOptions)
 func (c *Controller) Hide() {
 	c.seq.Add(1)
 	c.visualSeq.Add(1)
-	c.stopIdleSway()
 	c.mu.Lock()
 	c.visible = false
 	c.mu.Unlock()
+	if !c.hasWindow.Load() {
+		return
+	}
 	runOnMain(func() {
 		if c.win.GetID() == 0 {
 			return
@@ -282,7 +293,6 @@ func (c *Controller) runMove(ctx context.Context, seq uint64, path []Position, o
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	c.stopIdleSway()
 	c.triggerMoveGlowPulse()
 	var (
 		state moveGateState
@@ -383,65 +393,6 @@ func (c *Controller) hideIfCurrent(seq uint64) {
 		return
 	}
 	c.Hide()
-}
-
-func (c *Controller) syncIdleSway(seq uint64, activity ActivityState) {
-	c.stopIdleSway()
-}
-
-func (c *Controller) stopIdleSway() {
-	c.swaySeq.Add(1)
-	c.mu.Lock()
-	pos := c.current
-	visible := c.visible && c.hasCursor
-	c.mu.Unlock()
-	if !visible {
-		return
-	}
-	x, y, err := resolveScreenPoint(pos)
-	if err != nil {
-		return
-	}
-	runOnMain(func() {
-		if c.win.GetID() == 0 {
-			return
-		}
-		c.placeWindow(x, y)
-	})
-}
-
-func (c *Controller) runIdleSway(seq, token uint64) {
-	const tickInterval = 34 * time.Millisecond
-	started := time.Now()
-	ticker := time.NewTicker(tickInterval)
-	defer ticker.Stop()
-	for range ticker.C {
-		if c.seq.Load() != seq || c.swaySeq.Load() != token {
-			return
-		}
-		c.mu.Lock()
-		pos := c.current
-		activity := c.activity
-		visible := c.enabled && c.visible && c.hasCursor
-		c.mu.Unlock()
-		if !visible || !isInactiveActivity(activity) || activity == ActivityTyping {
-			return
-		}
-		x, y, err := resolveScreenPoint(pos)
-		if err != nil {
-			return
-		}
-		offsetX, offsetY := idleSwayOffset(time.Since(started))
-		runOnMain(func() {
-			if c.seq.Load() != seq || c.swaySeq.Load() != token || c.win.GetID() == 0 {
-				return
-			}
-			c.placeWindow(
-				x+int(math.Round(offsetX)),
-				y+int(math.Round(offsetY)),
-			)
-		})
-	}
 }
 
 func (c *Controller) installLayerTree(root quartzcore.CALayer) {
@@ -547,7 +498,7 @@ func (c *Controller) ensureWindow() {
 	fogMask.SetFrame(windowFrame())
 	fogMask.SetContentsScale(c.layerContentsScale())
 	fogMask.SetAllowsEdgeAntialiasing(true)
-	fogMask.SetFillColor(cgColor(1, 1, 1, 1))
+	setCGColor(fogMask.SetFillColor, 1, 1, 1, 1)
 	fogMask.SetStrokeColor(0)
 	fogMask.SetLineWidth(0)
 	if fogLayer := fog.Layer(); fogLayer.ID != 0 {
@@ -565,6 +516,7 @@ func (c *Controller) ensureWindow() {
 	root := overlay.Layer()
 
 	c.win = win
+	c.hasWindow.Store(true)
 	c.fog = fog
 	c.fogMask = fogMask
 	c.installLayerTree(root)
@@ -690,8 +642,9 @@ func (c *Controller) ensureTrailLayer() {
 	cell.SetSpin(1.8)
 	cell.SetSpinRange(1.2)
 	cell.SetContentsScale(2)
-	cell.SetColor(cgColor(c.palette.haloRed, c.palette.haloGreen, c.palette.haloBlue, 0.95))
-	cell.SetContents(trailParticleImage(c.palette))
+	p := c.currentPalette()
+	setCGColor(cell.SetColor, p.haloRed, p.haloGreen, p.haloBlue, 0.95)
+	cell.SetContents(trailParticleImage(p))
 	trail.SetEmitterCells([]quartzcore.CAEmitterCell{cell})
 	c.root.InsertSublayerAtIndex(trail, 0)
 	c.trail = trail
