@@ -445,3 +445,152 @@ func TestNativeBatchPublicationGuard(t *testing.T) {
 		t.Fatalf("publication mutation out=%+v err=%v lease=%+v", out, err, l)
 	}
 }
+
+// A generic zero-request normalizer remains positional, not source-empty proof.
+func TestNativeBatchPositionalKind(t *testing.T) {
+	if nativeBatchPositional != 0 || nativeBatchSourceEmpty != 1 {
+		t.Fatal("closed owner kinds changed zero-value meaning")
+	}
+	for _, empty := range []bool{false, true} {
+		for _, first := range []string{"original", "alias", "lease"} {
+			l, f, ax, retained, released := batchFake(t, t.Context())
+			request := []string{"AXTitle", "AXValue"}
+			calls := 0
+			f.arrayType = func() uintptr { calls++; return 1 }
+			if empty {
+				request = nil
+				f.arrayCount = func(uintptr) int { return 0 }
+			}
+			result, err := nativeNormalizeBatch(t.Context(), l, request, 50, f, ax)
+			if err != nil {
+				t.Fatal(err)
+			}
+			owner := result.owner
+			if owner == nil || owner.kind != nativeBatchPositional || owner.emptyProof != nil || calls != 1 || owner.receipt.positions != len(request) || len(owner.entries) != len(request) {
+				t.Fatalf("normalizer fabricated source outcome: owner=%+v arrayCalls=%d", owner, calls)
+			}
+			if ticket, issued := l.batchOwners[owner]; !issued || ticket != nil {
+				t.Fatal("positional result not registered ready")
+			}
+			release := owner.release
+			owner.release = func(raw uintptr) {
+				if _, ok := l.batchOwners[owner]; ok {
+					t.Error("release retained mutable registration")
+				}
+				if _, ok := l.batchIssues[owner]; ok {
+					t.Error("release retained immutable issuance")
+				}
+				release(raw)
+			}
+			alias := result
+			switch first {
+			case "original":
+				result.close()
+			case "alias":
+				alias.close()
+			case "lease":
+				l.close()
+			}
+			result.close()
+			alias.close()
+			l.close()
+			if owner.state != nativeBatchClosed || len(l.batchOwners) != 0 || len(l.batchIssues) != 0 || len(*retained) != len(request) || len(*released) != len(request) {
+				t.Fatal("kind amendment changed alias cleanup")
+			}
+		}
+	}
+}
+
+func TestNativeBatchOrdinaryRegistrationKind(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		kind  nativeBatchOwnerKind
+		proof bool
+	}{
+		{"source empty", nativeBatchSourceEmpty, false},
+		{"unknown", nativeBatchOwnerKind(2), false},
+		{"positional proof", nativeBatchPositional, true},
+		{"source empty proof", nativeBatchSourceEmpty, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l, _, _, retained, released := batchFake(t, t.Context())
+			o := &nativeBatchOwner{kind: tt.kind, state: nativeBatchReady, receipt: l.batchOperation()}
+			if tt.proof {
+				o.emptyProof = &nativeBatchEmptyProof{verify: func(context.Context, *nativeBatchEmptyProof, nativeBatchReceipt, []string) error {
+					t.Fatal("ordinary registrar invoked forged proof")
+					return nil
+				}}
+			}
+			if err := l.registerBatch(t.Context(), o); !errors.Is(err, ErrContextTreeUnavailable) {
+				t.Fatalf("ordinary registrar accepted kind/proof: %v", err)
+			}
+			if _, issued := l.batchOwners[o]; issued || len(*retained) != 0 || len(*released) != 0 {
+				t.Fatal("forged source outcome acquired capability/ownership")
+			}
+			l.close()
+		})
+	}
+}
+
+func TestNativeBatchViewIssuedMetadata(t *testing.T) {
+	for _, name := range []string{"kind", "proof", "receipt"} {
+		t.Run(name, func(t *testing.T) {
+			l, f, ax, _, _ := batchFake(t, t.Context())
+			out, err := nativeNormalizeBatch(t.Context(), l, []string{"AXTitle", "AXValue"}, 50, f, ax)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.close()
+			o := out.owner
+			kind, proof, receipt := o.kind, o.emptyProof, o.receipt
+			defer func() { o.kind, o.emptyProof, o.receipt = kind, proof, receipt }()
+			switch name {
+			case "kind":
+				o.kind = nativeBatchSourceEmpty
+			case "proof":
+				o.emptyProof = &nativeBatchEmptyProof{}
+			case "receipt":
+				o.receipt.bytes++
+			}
+			work, text := l.budget.work, l.text
+			if view, err := out.copyEntries(t.Context()); !errors.Is(err, ErrContextTreeUnavailable) || view != nil {
+				t.Fatalf("mutated issuance view=%v error=%v", view, err)
+			}
+			if l.budget.work != work || l.text != text {
+				t.Fatal("unauthenticated view consumed copy credits")
+			}
+		})
+	}
+}
+
+func TestNativeBatchReceiptLeaseCleanup(t *testing.T) {
+	for _, foreign := range []bool{false, true} {
+		l, f, ax, _, released := batchFake(t, t.Context())
+		out, err := nativeNormalizeBatch(t.Context(), l, []string{"AXTitle", "AXValue"}, 50, f, ax)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner := out.owner
+		var other *nativeLease
+		owner.receipt.lease = nil
+		if foreign {
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			other = &nativeLease{ctx: ctx, batchOwners: map[*nativeBatchOwner]*nativeBatchFunding{owner: nil}, batchIssues: map[*nativeBatchOwner]nativeBatchIssue{owner: {}}}
+			owner.receipt.lease = other
+		}
+		if view, err := out.copyEntries(t.Context()); !errors.Is(err, ErrContextTreeUnavailable) || view != nil {
+			t.Fatalf("foreign=%v: corrupted receipt view=%v error=%v", foreign, view, err)
+		}
+		alias := out
+		out.close()
+		alias.close()
+		l.close()
+		if len(l.batchOwners) != 0 || len(l.batchIssues) != 0 || owner.state != nativeBatchClosed || len(*released) != 2 {
+			t.Fatalf("foreign=%v: corrupted receipt leaked original owner", foreign)
+		}
+		if other != nil && (len(other.batchOwners) != 1 || len(other.batchIssues) != 1) {
+			t.Fatal("cleanup touched foreign lease registries")
+		}
+	}
+}

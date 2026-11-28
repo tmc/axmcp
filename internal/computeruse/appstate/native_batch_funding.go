@@ -7,6 +7,17 @@ import "context"
 // Its undo removes only the exact immutable record published by this operation.
 type nativeLeasePublish func(context.Context, nativeLeaseProducer) (undo func(), err error)
 
+type nativeBatchIssue struct {
+	kind    nativeBatchOwnerKind
+	proof   *nativeBatchEmptyProof
+	receipt nativeBatchReceipt
+}
+
+func (l *nativeLease) batchIssued(owner *nativeBatchOwner) bool {
+	issue, ok := l.batchIssues[owner]
+	return ok && owner.lease == l && issue.kind == owner.kind && issue.proof == owner.emptyProof && issue.receipt == owner.receipt
+}
+
 type nativeBatchFunding struct {
 	owner *nativeBatchOwner
 }
@@ -22,7 +33,7 @@ func (l *nativeLease) registerBatch(ctx context.Context, owner *nativeBatchOwner
 	if err := l.spend(ctx, 1); err != nil {
 		return err
 	}
-	if l.publicationBusy || owner == nil || owner.state != nativeBatchReady || owner.receipt.lease != l {
+	if l.publicationBusy || owner == nil || owner.state != nativeBatchReady || owner.kind != nativeBatchPositional || owner.emptyProof != nil || owner.receipt.lease != l {
 		return ErrContextTreeUnavailable
 	}
 	r := owner.receipt
@@ -32,12 +43,27 @@ func (l *nativeLease) registerBatch(ctx context.Context, owner *nativeBatchOwner
 	if r.transaction != nil && (!l.producerBusy || !l.callbackBusy) {
 		return ErrContextTreeUnavailable
 	}
-	if l.batchOwners == nil {
-		l.batchOwners = make(map[*nativeBatchOwner]*nativeBatchFunding)
-	}
 	if _, exists := l.batchOwners[owner]; exists {
 		return ErrContextTreeUnavailable
 	}
+	storage := 2
+	if l.batchOwners == nil {
+		storage++
+	}
+	if l.batchIssues == nil {
+		storage++
+	}
+	if err := l.budget.reserve(ctx, &l.budget.temporaryNodes, storage, l.budget.limits.maxTemporaryNodes); err != nil {
+		return err
+	}
+	if l.batchOwners == nil {
+		l.batchOwners = make(map[*nativeBatchOwner]*nativeBatchFunding)
+	}
+	if l.batchIssues == nil {
+		l.batchIssues = make(map[*nativeBatchOwner]nativeBatchIssue)
+	}
+	owner.lease = l
+	l.batchIssues[owner] = nativeBatchIssue{kind: owner.kind, proof: owner.emptyProof, receipt: r}
 	l.batchOwners[owner] = nil
 	return l.check(ctx)
 }
@@ -50,7 +76,7 @@ func (l *nativeLease) closeBatchOwners() {
 
 func (l *nativeLease) closeOperationBatches(tx *nativeLeaseTransaction, origin uintptr, nonce uint64) {
 	for owner := range l.batchOwners {
-		r := owner.receipt
+		r := l.batchIssues[owner].receipt
 		if r.transaction == tx && r.origin == origin && r.nonce == nonce {
 			owner.releaseOwned()
 		}
@@ -71,7 +97,7 @@ func (tx *nativeLeaseTransaction) fundBatch(ctx context.Context, result *nativeA
 	owner := result.owner
 	r := owner.receipt
 	ticket, exists := l.batchOwners[owner]
-	if !exists || ticket != nil || owner.state != nativeBatchReady || r.lease != l || r.transaction != tx || r.origin != l.activeOrigin || r.nonce != l.activeNonce {
+	if !exists || !l.batchIssued(owner) || ticket != nil || owner.state != nativeBatchReady || r.lease != l || r.transaction != tx || r.origin != l.activeOrigin || r.nonce != l.activeNonce {
 		return nil, ErrContextTreeUnavailable
 	}
 	funding := &nativeBatchFunding{owner: owner}
@@ -116,7 +142,19 @@ func (tx *nativeLeaseTransaction) adoptBatch(ctx context.Context, funding *nativ
 	}
 	owner := funding.owner
 	r := owner.receipt
-	if owner.state != nativeBatchPending || l.batchOwners[owner] != funding || r.lease != l || r.transaction != tx || r.origin != l.activeOrigin || r.nonce != l.activeNonce {
+	if !l.batchIssued(owner) || owner.state != nativeBatchPending || l.batchOwners[owner] != funding || r.lease != l || r.transaction != tx || r.origin != l.activeOrigin || r.nonce != l.activeNonce {
+		return out, ErrContextTreeUnavailable
+	}
+	switch owner.kind {
+	case nativeBatchPositional:
+		if owner.emptyProof != nil {
+			return out, ErrContextTreeUnavailable
+		}
+	case nativeBatchSourceEmpty:
+		if err = nativeBatchEmptyMatches(ctx, l, owner, p); err != nil {
+			return
+		}
+	default:
 		return out, ErrContextTreeUnavailable
 	}
 	// P is a separate actual supported inventory; normalization did not fund it.
@@ -182,6 +220,7 @@ func (tx *nativeLeaseTransaction) adoptBatch(ctx context.Context, funding *nativ
 	}
 	owner.state = nativeBatchAdopted
 	delete(l.batchOwners, owner)
+	delete(l.batchIssues, owner)
 	out = nativeLeaseProducer{producer: contextPruneFresh, p: append([]string(nil), p...), d: d}
 	return
 }

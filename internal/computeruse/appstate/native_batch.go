@@ -14,6 +14,15 @@ type nativeAXBatchEntry struct {
 	embeddedError int32
 }
 
+// Positional owners attest normalization; source-empty owners require a distinct
+// factory-issued proof of the original caller branch. Zero remains positional.
+type nativeBatchOwnerKind uint8
+
+const (
+	nativeBatchPositional nativeBatchOwnerKind = iota
+	nativeBatchSourceEmpty
+)
+
 type nativeBatchOwnerState uint8
 
 const (
@@ -34,10 +43,13 @@ type nativeBatchReceipt struct {
 }
 
 type nativeBatchOwner struct {
-	entries []nativeAXBatchEntry
-	release func(uintptr)
-	state   nativeBatchOwnerState
-	receipt nativeBatchReceipt
+	lease      *nativeLease
+	kind       nativeBatchOwnerKind
+	emptyProof *nativeBatchEmptyProof
+	entries    []nativeAXBatchEntry
+	release    func(uintptr)
+	state      nativeBatchOwnerState
+	receipt    nativeBatchReceipt
 }
 
 // Value copies share ownership. Only the issued ready result may close its
@@ -50,10 +62,10 @@ func (r *nativeAXBatchResult) close() {
 	}
 	o := r.owner
 	r.owner = nil
-	if o.state != nativeBatchReady || o.receipt.lease == nil {
+	if o.state != nativeBatchReady || o.lease == nil {
 		return
 	}
-	ticket, issued := o.receipt.lease.batchOwners[o]
+	ticket, issued := o.lease.batchOwners[o]
 	if issued && ticket == nil {
 		o.releaseOwned()
 	}
@@ -66,8 +78,9 @@ func (o *nativeBatchOwner) releaseOwned() {
 		return
 	}
 	o.state = nativeBatchClosed
-	if o.receipt.lease != nil {
-		delete(o.receipt.lease.batchOwners, o)
+	if o.lease != nil {
+		delete(o.lease.batchOwners, o)
+		delete(o.lease.batchIssues, o)
 	}
 	entries, release := o.entries, o.release
 	o.entries, o.release = nil, nil
@@ -90,10 +103,10 @@ func (r nativeAXBatchResult) copyEntries(ctx context.Context) ([]nativeAXBatchEn
 // Copies own storage but borrow raw references from their live owner. They do
 // not grant funding or transfer rights and cannot mutate canonical positions.
 func (o *nativeBatchOwner) copyEntries(ctx context.Context) (out []nativeAXBatchEntry, err error) {
-	if o == nil || o.receipt.lease == nil {
+	if o == nil || o.lease == nil {
 		return nil, ErrContextTreeUnavailable
 	}
-	l := o.receipt.lease
+	l := o.lease
 	defer func() {
 		if e := l.check(ctx); e != nil {
 			err = e
@@ -106,7 +119,7 @@ func (o *nativeBatchOwner) copyEntries(ctx context.Context) (out []nativeAXBatch
 		return
 	}
 	ticket, issued := l.batchOwners[o]
-	if !issued || o.state != nativeBatchReady && o.state != nativeBatchPending || o.state == nativeBatchReady && ticket != nil || o.state == nativeBatchPending && ticket == nil {
+	if !issued || !l.batchIssued(o) || o.state != nativeBatchReady && o.state != nativeBatchPending || o.state == nativeBatchReady && ticket != nil || o.state == nativeBatchPending && ticket == nil {
 		return nil, ErrContextTreeUnavailable
 	}
 	if err = l.spend(ctx, len(o.entries)+1); err != nil {
@@ -163,7 +176,7 @@ func nativeNormalizeBatch(ctx context.Context, l *nativeLease, requested []strin
 	if err = l.spend(ctx, len(requested)+1); err != nil {
 		return
 	}
-	o := &nativeBatchOwner{entries: make([]nativeAXBatchEntry, len(requested)), release: l.f.release, state: nativeBatchReady, receipt: receipt}
+	o := &nativeBatchOwner{kind: nativeBatchPositional, entries: make([]nativeAXBatchEntry, len(requested)), release: l.f.release, state: nativeBatchReady, receipt: receipt}
 	out.owner = o
 	for i, key := range requested {
 		o.entries[i] = nativeAXBatchEntry{key: key, index: i}

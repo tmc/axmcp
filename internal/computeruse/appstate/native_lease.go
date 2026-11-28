@@ -23,6 +23,7 @@ type nativeLease struct {
 	closed                                                      bool
 	producerBusy, callbackBusy, publicationBusy                 bool
 	batchOwners                                                 map[*nativeBatchOwner]*nativeBatchFunding
+	batchIssues                                                 map[*nativeBatchOwner]nativeBatchIssue
 	activeTransaction                                           *nativeLeaseTransaction
 	activeOrigin                                                uintptr
 	activeNonce                                                 uint64
