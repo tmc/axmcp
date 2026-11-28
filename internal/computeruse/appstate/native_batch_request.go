@@ -369,7 +369,7 @@ func (a *nativeBatchAcquire) privacy(ctx context.Context, ref uintptr, request [
 				return pre, ErrContextTreeUnavailable
 			}
 		case "AXHelp", "AXValueDescription", "AXPlaceholderValue":
-			if secure && role != "AXSecureTextField" && subrole != "AXSecureTextField" {
+			if secure && !contextSecureTextField(role, subrole) {
 				return pre, ErrContextTreeUnavailable
 			}
 		}

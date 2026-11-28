@@ -107,11 +107,11 @@ func (tx *nativeLeaseTransaction) fundBatch(ctx context.Context, result *nativeA
 }
 
 func (f *nativeBatchFunding) copyEntries(ctx context.Context) ([]nativeAXBatchEntry, error) {
-	if f == nil || f.owner == nil || f.owner.receipt.lease == nil {
+	if f == nil || f.owner == nil || f.owner.lease == nil {
 		return nil, ErrContextTreeUnavailable
 	}
 	owner := f.owner
-	l := owner.receipt.lease
+	l := owner.lease
 	if err := l.check(ctx); err != nil {
 		return nil, err
 	}

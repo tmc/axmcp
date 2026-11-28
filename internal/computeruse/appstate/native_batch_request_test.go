@@ -37,6 +37,19 @@ func TestNativeBatchRequestPrivacy(t *testing.T) {
 		{"AXSecureTextField", "", "AXValue", false}, {"AXTextField", "AXSecureTextField", "AXValue", false},
 		{"AXTextArea", "", "AXValue", false}, {"AXWebArea", "", "AXValue", false}, {"AXGroup", "", "AXValue", false},
 		{"AXTextField", "", "AXValue", true}, {"AXLink", "", "AXURL", true}, {"AXButton", "", "AXURL", false},
+		{"AXTextArea", "AXSecureTextField", "AXHelp", false},
+		{"AXTextArea", "AXSecureTextField", "AXValueDescription", false},
+		{"AXTextArea", "AXSecureTextField", "AXPlaceholderValue", false},
+		{"AXGroup", "AXSecureTextField", "AXHelp", false},
+		{"AXGroup", "AXSecureTextField", "AXValueDescription", false},
+		{"AXGroup", "AXSecureTextField", "AXPlaceholderValue", false},
+		{"AXSecureTextField", "", "AXHelp", true},
+		{"AXSecureTextField", "", "AXValueDescription", true},
+		{"AXSecureTextField", "", "AXPlaceholderValue", true},
+		{"AXTextField", "AXSecureTextField", "AXHelp", true},
+		{"AXTextField", "AXSecureTextField", "AXValueDescription", true},
+		{"AXTextField", "AXSecureTextField", "AXPlaceholderValue", true},
+		{"AXGroup", "", "AXHelp", true},
 	} {
 		t.Run(tt.role+tt.subrole+tt.key, func(t *testing.T) {
 			ctx, a, origin := batchAcquireFixture(t)

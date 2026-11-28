@@ -262,6 +262,9 @@ func (a *nativeBatchAcquire) decode(ctx context.Context, entries []nativeAXBatch
 			text := a.adapter.functions.object(e.raw, a.numberString)
 			f.scalar.observation.payload, err = a.stringValue(ctx, text)
 			a.adapter.functions.poolPop(pool)
+			if err != nil {
+				return nil, err
+			}
 			f.scalar.floating = s.numberFloat(e.raw)
 		}
 		if err != nil {
