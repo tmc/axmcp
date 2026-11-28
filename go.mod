@@ -1,15 +1,15 @@
 module github.com/tmc/axmcp
 
-go 1.26
+go 1.26.0
 
 require (
-	github.com/ebitengine/purego v0.11.1
+	github.com/ebitengine/purego v0.11.3
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/spf13/cobra v1.10.2
 	github.com/tmc/apple v0.6.18
 	github.com/tmc/macgo v0.1.4
-	golang.org/x/image v0.38.0
-	golang.org/x/sys v0.43.0
+	golang.org/x/image v0.48.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
