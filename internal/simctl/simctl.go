@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
 )
 
@@ -120,8 +121,12 @@ func UninstallApp(ctx context.Context, udid, bundleID string) error {
 }
 
 // Launch starts an app on a simulator by bundle ID.
-func Launch(_ context.Context, udid, bundleID string) error {
-	// Use plain Command (not CommandContext) to avoid context cancellation killing the process
+func Launch(ctx context.Context, udid, bundleID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Launch intentionally uses exec.Command (not CommandContext) with Setpgid so
+	// the detached simulator app outlives the calling request context.
 	cmd := exec.Command("/usr/bin/xcrun", "simctl", "launch", udid, bundleID)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	out, err := cmd.CombinedOutput()
@@ -174,7 +179,7 @@ func GetOrientation(ctx context.Context, udid string) (string, error) {
 
 	cfg, _, err := image.DecodeConfig(fileData)
 	if err != nil {
-		return "unknown", fmt.Errorf("failed to decode screenshot: %v", err)
+		return "unknown", fmt.Errorf("failed to decode screenshot: %w", err)
 	}
 
 	if cfg.Width > cfg.Height {
@@ -211,20 +216,34 @@ type VideoRecording struct {
 	Cmd      *exec.Cmd
 }
 
-// Active recordings map
-var activeRecordings = make(map[string]*VideoRecording)
-var recordingCounter int
+// Active recordings map guarded by recordingsMu.
+var (
+	recordingsMu     sync.Mutex
+	activeRecordings = make(map[string]*VideoRecording)
+	recordingCounter int
+)
 
 // StartVideoRecording starts recording video from a simulator.
 // Returns a recording ID that can be used to stop the recording.
 func StartVideoRecording(ctx context.Context, udid, outputPath, codec string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if codec == "" {
 		codec = "hevc"
 	}
+
+	recordingsMu.Lock()
+	recordingCounter++
+	id := fmt.Sprintf("rec_%d", recordingCounter)
 	if outputPath == "" {
 		outputPath = fmt.Sprintf("/tmp/simrecord_%d.mp4", recordingCounter)
 	}
+	recordingsMu.Unlock()
 
+	// Recording intentionally uses exec.Command (not CommandContext) because the
+	// detached capture process must outlive the StartVideoRecording call until
+	// StopVideoRecording stops it.
 	cmd := exec.Command("/usr/bin/xcrun", "simctl", "io", udid, "recordVideo",
 		"--codec="+codec, "--force", outputPath)
 
@@ -232,25 +251,28 @@ func StartVideoRecording(ctx context.Context, udid, outputPath, codec string) (s
 		return "", fmt.Errorf("failed to start recording: %w", err)
 	}
 
-	recordingCounter++
-	id := fmt.Sprintf("rec_%d", recordingCounter)
-
+	recordingsMu.Lock()
 	activeRecordings[id] = &VideoRecording{
 		ID:       id,
 		UDID:     udid,
 		FilePath: outputPath,
 		Cmd:      cmd,
 	}
+	recordingsMu.Unlock()
 
 	return id, nil
 }
 
 // StopVideoRecording stops an active recording and returns the output file path.
 func StopVideoRecording(id string) (string, error) {
+	recordingsMu.Lock()
 	rec, ok := activeRecordings[id]
 	if !ok {
+		recordingsMu.Unlock()
 		return "", fmt.Errorf("recording %s not found", id)
 	}
+	delete(activeRecordings, id)
+	recordingsMu.Unlock()
 
 	// Send interrupt signal to stop recording gracefully
 	if rec.Cmd.Process != nil {
@@ -258,12 +280,13 @@ func StopVideoRecording(id string) (string, error) {
 		rec.Cmd.Wait() // Wait for process to finish writing
 	}
 
-	delete(activeRecordings, id)
 	return rec.FilePath, nil
 }
 
 // ListActiveRecordings returns all active recording IDs.
 func ListActiveRecordings() []string {
+	recordingsMu.Lock()
+	defer recordingsMu.Unlock()
 	ids := make([]string, 0, len(activeRecordings))
 	for id := range activeRecordings {
 		ids = append(ids, id)

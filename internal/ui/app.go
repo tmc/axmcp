@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -49,7 +50,7 @@ const (
 func init() {
 	lib, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", purego.RTLD_GLOBAL)
 	if err != nil {
-		fmt.Printf("Error loading ApplicationServices: %v\n", err)
+		slog.Warn("loading ApplicationServices failed", "err", err)
 		return
 	}
 	purego.RegisterLibFunc(&axCreateApplication, lib, "AXUIElementCreateApplication")
@@ -63,7 +64,7 @@ func init() {
 
 	libCF, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_GLOBAL)
 	if err != nil {
-		fmt.Printf("Error loading CoreFoundation: %v\n", err)
+		slog.Warn("loading CoreFoundation failed", "err", err)
 	} else {
 		purego.RegisterLibFunc(&cfStringCreateWithCString, libCF, "CFStringCreateWithCString")
 	}
@@ -157,7 +158,7 @@ func (e *Element) Screenshot() ([]byte, error) {
 	rectArg := fmt.Sprintf("%f,%f,%f,%f", frame.Origin.X, frame.Origin.Y, frame.Size.Width, frame.Size.Height)
 	cmd := exec.Command("screencapture", "-R", rectArg, "-t", "png", f.Name())
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("screencapture failed: %v, output: %s", err, out)
+		return nil, fmt.Errorf("screencapture failed: %w, output: %s", err, out)
 	}
 
 	return os.ReadFile(f.Name())

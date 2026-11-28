@@ -74,7 +74,7 @@ func registerDebugAttach(s *mcp.Server) {
 		Name:        "debug_attach",
 		Description: "Attach LLDB to a running macOS app process identified by bundle id, app name, or pid.",
 	}, SafeTool("debug_attach", func(ctx context.Context, req *mcp.CallToolRequest, args DebugAttachInput) (*mcp.CallToolResult, DebugAttachOutput, error) {
-		attachCtx, cancel := context.WithTimeout(context.Background(), secondsWithDefault(args.TimeoutSeconds, 10*time.Second))
+		attachCtx, cancel := context.WithTimeout(ctx, secondsWithDefault(args.TimeoutSeconds, 10*time.Second))
 		defer cancel()
 
 		session, output, err := debugManager.Attach(attachCtx, debugger.Selector{
@@ -106,7 +106,7 @@ func registerDebugCommand(s *mcp.Server) {
 		Name:        "debug_command",
 		Description: "Run a raw LLDB command inside an existing debug session.",
 	}, SafeTool("debug_command", func(ctx context.Context, req *mcp.CallToolRequest, args DebugCommandInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return runDebugCommand(args.SessionID, args.Command, args.TimeoutSeconds)
+		return runDebugCommand(ctx, args.SessionID, args.Command, args.TimeoutSeconds)
 	}))
 }
 
@@ -115,7 +115,7 @@ func registerDebugContinue(s *mcp.Server) {
 		Name:        "debug_continue",
 		Description: "Resume the attached process in an existing LLDB debug session.",
 	}, SafeTool("debug_continue", func(ctx context.Context, req *mcp.CallToolRequest, args DebugSessionIDInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return withDebugTimeout(args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+		return withDebugTimeout(ctx, args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 			output, err := debugManager.Continue(runCtx, args.SessionID)
 			if err != nil {
 				return errResult("debug continue failed: " + err.Error()), DebugCommandOutput{}, nil
@@ -130,7 +130,7 @@ func registerDebugStack(s *mcp.Server) {
 		Name:        "debug_stack",
 		Description: "Show the current thread backtrace for an existing LLDB debug session.",
 	}, SafeTool("debug_stack", func(ctx context.Context, req *mcp.CallToolRequest, args DebugSessionIDInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return withDebugTimeout(args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+		return withDebugTimeout(ctx, args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 			output, err := debugManager.Stack(runCtx, args.SessionID)
 			if err != nil {
 				return errResult("debug stack failed: " + err.Error()), DebugCommandOutput{}, nil
@@ -145,7 +145,7 @@ func registerDebugVariables(s *mcp.Server) {
 		Name:        "debug_variables",
 		Description: "Show frame variables for an existing LLDB debug session.",
 	}, SafeTool("debug_variables", func(ctx context.Context, req *mcp.CallToolRequest, args DebugSessionIDInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return withDebugTimeout(args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+		return withDebugTimeout(ctx, args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 			output, err := debugManager.Variables(runCtx, args.SessionID)
 			if err != nil {
 				return errResult("debug variables failed: " + err.Error()), DebugCommandOutput{}, nil
@@ -160,7 +160,7 @@ func registerDebugBreakpointAdd(s *mcp.Server) {
 		Name:        "debug_breakpoint_add",
 		Description: "Set a breakpoint by symbol, file/line, address, or raw breakpoint arguments in an existing LLDB debug session.",
 	}, SafeTool("debug_breakpoint_add", func(ctx context.Context, req *mcp.CallToolRequest, args DebugBreakpointAddInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return withDebugTimeout(args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+		return withDebugTimeout(ctx, args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 			output, err := debugManager.AddBreakpoint(runCtx, args.SessionID, debugger.BreakpointSpec{
 				File:    args.File,
 				Line:    args.Line,
@@ -181,7 +181,7 @@ func registerDebugBreakpointRemove(s *mcp.Server) {
 		Name:        "debug_breakpoint_remove",
 		Description: "Remove a breakpoint by LLDB breakpoint id from an existing debug session.",
 	}, SafeTool("debug_breakpoint_remove", func(ctx context.Context, req *mcp.CallToolRequest, args DebugBreakpointRemoveInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return withDebugTimeout(args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+		return withDebugTimeout(ctx, args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 			output, err := debugManager.RemoveBreakpoint(runCtx, args.SessionID, args.BreakpointID)
 			if err != nil {
 				return errResult("debug breakpoint remove failed: " + err.Error()), DebugCommandOutput{}, nil
@@ -196,7 +196,7 @@ func registerDebugDetach(s *mcp.Server) {
 		Name:        "debug_detach",
 		Description: "Detach LLDB from an existing debug session and forget the session.",
 	}, SafeTool("debug_detach", func(ctx context.Context, req *mcp.CallToolRequest, args DebugSessionIDInput) (*mcp.CallToolResult, DebugCommandOutput, error) {
-		return withDebugTimeout(args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+		return withDebugTimeout(ctx, args.TimeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 			output, err := debugManager.Detach(runCtx, args.SessionID)
 			if err != nil {
 				return errResult("debug detach failed: " + err.Error()), DebugCommandOutput{}, nil
@@ -206,11 +206,11 @@ func registerDebugDetach(s *mcp.Server) {
 	}))
 }
 
-func runDebugCommand(sessionID, command string, timeoutSeconds float64) (*mcp.CallToolResult, DebugCommandOutput, error) {
+func runDebugCommand(ctx context.Context, sessionID, command string, timeoutSeconds float64) (*mcp.CallToolResult, DebugCommandOutput, error) {
 	if command == "" {
 		return errResult("command is required"), DebugCommandOutput{}, nil
 	}
-	return withDebugTimeout(timeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
+	return withDebugTimeout(ctx, timeoutSeconds, func(runCtx context.Context) (*mcp.CallToolResult, DebugCommandOutput, error) {
 		output, err := debugManager.Run(runCtx, sessionID, command)
 		if err != nil {
 			return errResult("debug command failed: " + err.Error()), DebugCommandOutput{}, nil
@@ -219,8 +219,8 @@ func runDebugCommand(sessionID, command string, timeoutSeconds float64) (*mcp.Ca
 	})
 }
 
-func withDebugTimeout(timeoutSeconds float64, fn func(context.Context) (*mcp.CallToolResult, DebugCommandOutput, error)) (*mcp.CallToolResult, DebugCommandOutput, error) {
-	runCtx, cancel := context.WithTimeout(context.Background(), secondsWithDefault(timeoutSeconds, 5*time.Second))
+func withDebugTimeout(ctx context.Context, timeoutSeconds float64, fn func(context.Context) (*mcp.CallToolResult, DebugCommandOutput, error)) (*mcp.CallToolResult, DebugCommandOutput, error) {
+	runCtx, cancel := context.WithTimeout(ctx, secondsWithDefault(timeoutSeconds, 5*time.Second))
 	defer cancel()
 	return fn(runCtx)
 }

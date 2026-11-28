@@ -30,7 +30,7 @@ func CaptureSimulatorScaled(ctx context.Context, udid string, scale float64) ([]
 	cmd.Stdout = &buf
 
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("failed to capture screenshot: %v", err)
+		return nil, fmt.Errorf("failed to capture screenshot: %w", err)
 	}
 
 	if scale >= 1.0 {
@@ -39,7 +39,7 @@ func CaptureSimulatorScaled(ctx context.Context, udid string, scale float64) ([]
 
 	img, err := png.Decode(&buf)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode screenshot: %v", err)
+		return nil, fmt.Errorf("failed to decode screenshot: %w", err)
 	}
 
 	bounds := img.Bounds()
@@ -51,7 +51,7 @@ func CaptureSimulatorScaled(ctx context.Context, udid string, scale float64) ([]
 
 	var out bytes.Buffer
 	if err := png.Encode(&out, scaled); err != nil {
-		return nil, fmt.Errorf("failed to encode scaled screenshot: %v", err)
+		return nil, fmt.Errorf("failed to encode scaled screenshot: %w", err)
 	}
 
 	return out.Bytes(), nil

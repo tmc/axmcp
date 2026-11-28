@@ -52,9 +52,18 @@ func newLLDBProcess(ctx context.Context, pid int) (*lldbProcess, string, error) 
 	if err := cmd.Start(); err != nil {
 		return nil, "", err
 	}
-	go p.readPipe(stdout)
-	go p.readPipe(stderr)
+	var readWG sync.WaitGroup
+	readWG.Add(2)
 	go func() {
+		defer readWG.Done()
+		p.readPipe(stdout)
+	}()
+	go func() {
+		defer readWG.Done()
+		p.readPipe(stderr)
+	}()
+	go func() {
+		readWG.Wait()
 		p.done <- cmd.Wait()
 		close(p.done)
 		close(p.lines)
