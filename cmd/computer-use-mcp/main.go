@@ -16,9 +16,9 @@ import (
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/dispatch"
 	"github.com/tmc/apple/foundation"
+	"github.com/tmc/axmcp/ghostcursor"
 	"github.com/tmc/axmcp/internal/cmdflag"
 	"github.com/tmc/axmcp/internal/computeruse/intervention"
-	"github.com/tmc/axmcp/internal/ghostcursor"
 	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/axmcp/internal/ui"
 	"github.com/tmc/axmcp/internal/ui/permissions"
@@ -60,7 +60,7 @@ func main() {
 	if err := macgo.Start(cfg); err != nil {
 		log.Fatalf("macgo start failed: %v", err)
 	}
-	ghostcursor.Configure(ghostcursor.Config{
+	ghostcursor.Default().Configure(ghostcursor.Config{
 		Enabled:  ghostCursorEnabled,
 		Theme:    ghostcursor.ThemeCodex,
 		Eyecandy: ghostcursor.DefaultEyecandyConfig(),

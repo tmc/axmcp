@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/corefoundation"
 )
 
@@ -86,7 +85,6 @@ type EyecandyConfig struct {
 	CometTrail     bool
 	VelocityTilt   bool
 	HolographicOCR bool
-	LiquidLens     bool
 }
 
 type TuningConfig struct {
@@ -129,10 +127,12 @@ var defaultController = New(Config{
 	},
 })
 
+// Default returns the shared controller.
 func Default() *Controller {
 	return defaultController
 }
 
+// DefaultEyecandyConfig returns the default overlay effect settings.
 func DefaultEyecandyConfig() EyecandyConfig {
 	return EyecandyConfig{
 		SharingVisible: true,
@@ -142,6 +142,7 @@ func DefaultEyecandyConfig() EyecandyConfig {
 	}
 }
 
+// DefaultTuningConfig returns the default appearance and timing settings.
 func DefaultTuningConfig() TuningConfig {
 	return TuningConfig{
 		Brightness:     2.5,
@@ -160,14 +161,7 @@ func DetectInfo() Info {
 	return detectInfo(os.Getpid)
 }
 
-func Configure(cfg Config) {
-	defaultController.Configure(cfg)
-}
-
-func Enabled() bool {
-	return defaultController.Enabled()
-}
-
+// ScreenPosition returns the position at screen coordinates x and y.
 func ScreenPosition(x, y int) Position {
 	return Position{
 		Space: CoordinateSpaceScreen,
@@ -176,6 +170,7 @@ func ScreenPosition(x, y int) Position {
 	}
 }
 
+// TypingPositionForFrame returns a position near the leading edge of a text field.
 func TypingPositionForFrame(x, y, width, height float64) Position {
 	offset := width / 8
 	switch {
@@ -191,45 +186,53 @@ func TypingPositionForFrame(x, y, width, height float64) Position {
 	}
 }
 
-func HoverAt(x, y int) {
-	_ = defaultController.Show(ScreenPosition(x, y), ActivityIdle, hoverHideDelay)
+// HoverAt shows the idle cursor briefly at x and y.
+func (c *Controller) HoverAt(x, y int) {
+	_ = c.Show(ScreenPosition(x, y), ActivityIdle, hoverHideDelay)
 }
 
-func PressAt(x, y int) {
-	_ = defaultController.Show(ScreenPosition(x, y), ActivityPressed, 0)
+// PressAt shows the pressed cursor at x and y.
+func (c *Controller) PressAt(x, y int) {
+	_ = c.Show(ScreenPosition(x, y), ActivityPressed, 0)
 }
 
-func DragTo(x, y int) {
-	_ = defaultController.Show(ScreenPosition(x, y), ActivityDragging, 0)
+// DragTo shows the dragging cursor at x and y.
+func (c *Controller) DragTo(x, y int) {
+	_ = c.Show(ScreenPosition(x, y), ActivityDragging, 0)
 }
 
-func ReleaseAt(x, y int) {
-	_ = defaultController.Show(ScreenPosition(x, y), ActivityIdle, releaseHideDelay)
+// ReleaseAt briefly shows the idle cursor at the release point.
+func (c *Controller) ReleaseAt(x, y int) {
+	_ = c.Show(ScreenPosition(x, y), ActivityIdle, releaseHideDelay)
 }
 
-func Hide() {
-	defaultController.Hide()
+// Rect describes a rectangle in screen coordinates, with a top-left origin.
+type Rect struct {
+	X, Y, Width, Height float64
 }
 
-func OverlaySharingType() appkit.NSWindowSharingType {
-	return defaultController.overlaySharingType()
+// SharingVisible reports whether the controller allows its overlay in captures.
+func (c *Controller) SharingVisible() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.eyecandy.SharingVisible
 }
 
-func FlashCaptureRect(rect corefoundation.CGRect) {
-	if rect.Size.Width <= 0 || rect.Size.Height <= 0 {
+// FlashCaptureRect briefly outlines rect using the controller's palette.
+func (c *Controller) FlashCaptureRect(rect Rect) {
+	if rect.Width <= 0 || rect.Height <= 0 {
 		return
 	}
-	p := defaultController.currentPalette()
-	go flashRect(rect, p, captureFlashTime)
+	native := corefoundation.CGRect{
+		Origin: corefoundation.CGPoint{X: rect.X, Y: rect.Y},
+		Size:   corefoundation.CGSize{Width: rect.Width, Height: rect.Height},
+	}
+	go flashRect(native, c.currentPalette(), c.overlaySharingType(), captureFlashTime)
 }
 
 func normalizeEyecandy(cfg EyecandyConfig) EyecandyConfig {
 	if runtime.GOARCH == "amd64" {
 		cfg.HolographicOCR = false
-		cfg.LiquidLens = false
-	}
-	if cfg.LiquidLens {
-		cfg.LiquidLens = false
 	}
 	return cfg
 }

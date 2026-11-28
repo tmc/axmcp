@@ -10,9 +10,9 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
+	"github.com/tmc/axmcp/ghostcursor"
 	"github.com/tmc/axmcp/internal/computeruse"
 	"github.com/tmc/axmcp/internal/computeruse/coords"
-	"github.com/tmc/axmcp/internal/ghostcursor"
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 )
 
@@ -93,31 +93,31 @@ func ClickElement(el *axuiautomation.Element, button string, clickCount int) err
 	switch strings.ToLower(strings.TrimSpace(button)) {
 	case "", "left":
 		if clickCount <= 1 {
-			ghostcursor.PressAt(center.X, center.Y)
+			ghostcursor.Default().PressAt(center.X, center.Y)
 			if err := el.Click(); err != nil {
-				ghostcursor.Hide()
+				ghostcursor.Default().Hide()
 				return err
 			}
-			ghostcursor.ReleaseAt(center.X, center.Y)
+			ghostcursor.Default().ReleaseAt(center.X, center.Y)
 			return nil
 		}
 		if clickCount == 2 {
-			ghostcursor.PressAt(center.X, center.Y)
+			ghostcursor.Default().PressAt(center.X, center.Y)
 			if err := el.DoubleClick(); err != nil {
-				ghostcursor.Hide()
+				ghostcursor.Default().Hide()
 				return err
 			}
-			ghostcursor.ReleaseAt(center.X, center.Y)
+			ghostcursor.Default().ReleaseAt(center.X, center.Y)
 			return nil
 		}
 		return fmt.Errorf("unsupported click_count %d", clickCount)
 	case "right":
-		ghostcursor.PressAt(center.X, center.Y)
+		ghostcursor.Default().PressAt(center.X, center.Y)
 		if err := el.PerformAction("AXShowMenu"); err != nil {
-			ghostcursor.Hide()
+			ghostcursor.Default().Hide()
 			return err
 		}
-		ghostcursor.ReleaseAt(center.X, center.Y)
+		ghostcursor.Default().ReleaseAt(center.X, center.Y)
 		return nil
 	case "middle":
 		return clickScreenPoint(elementCenter(el), cgEventOtherMouseDown, cgEventOtherMouseUp, cgMouseButtonMiddle, clickCount)
@@ -313,13 +313,13 @@ func clickScreenPoint(point LocalPoint, downType, upType, button int32, clickCou
 	case cgEventPost == nil:
 		return fmt.Errorf("CGEventPost not available")
 	}
-	ghostcursor.PressAt(point.X, point.Y)
+	ghostcursor.Default().PressAt(point.X, point.Y)
 	cgWarpMouseCursorPosition(float64(point.X), float64(point.Y))
 	time.Sleep(10 * time.Millisecond)
 	for i := 0; i < clickCount; i++ {
 		mouseDown := cgEventCreateMouseEvent(0, downType, float64(point.X), float64(point.Y), button)
 		if mouseDown == 0 {
-			ghostcursor.Hide()
+			ghostcursor.Default().Hide()
 			return fmt.Errorf("failed to create mouse down event")
 		}
 		cgEventPost(cgHIDEventTap, mouseDown)
@@ -327,7 +327,7 @@ func clickScreenPoint(point LocalPoint, downType, upType, button int32, clickCou
 		time.Sleep(40 * time.Millisecond)
 		mouseUp := cgEventCreateMouseEvent(0, upType, float64(point.X), float64(point.Y), button)
 		if mouseUp == 0 {
-			ghostcursor.Hide()
+			ghostcursor.Default().Hide()
 			return fmt.Errorf("failed to create mouse up event")
 		}
 		cgEventPost(cgHIDEventTap, mouseUp)
@@ -336,7 +336,7 @@ func clickScreenPoint(point LocalPoint, downType, upType, button int32, clickCou
 			time.Sleep(40 * time.Millisecond)
 		}
 	}
-	ghostcursor.ReleaseAt(point.X, point.Y)
+	ghostcursor.Default().ReleaseAt(point.X, point.Y)
 	return nil
 }
 
@@ -383,12 +383,12 @@ func dragScreenPoint(start, end LocalPoint, button int32) error {
 			stepSleep = 10 * time.Millisecond
 		}
 	}
-	ghostcursor.PressAt(start.X, start.Y)
+	ghostcursor.Default().PressAt(start.X, start.Y)
 	cgWarpMouseCursorPosition(float64(start.X), float64(start.Y))
 	time.Sleep(10 * time.Millisecond)
 	mouseDown := cgEventCreateMouseEvent(0, downType, float64(start.X), float64(start.Y), button)
 	if mouseDown == 0 {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return fmt.Errorf("failed to create mouse down event")
 	}
 	cgEventPost(cgHIDEventTap, mouseDown)
@@ -396,10 +396,10 @@ func dragScreenPoint(start, end LocalPoint, button int32) error {
 	for i := 1; i < len(path); i++ {
 		x := int(math.Round(path[i].X))
 		y := int(math.Round(path[i].Y))
-		ghostcursor.DragTo(x, y)
+		ghostcursor.Default().DragTo(x, y)
 		dragged := cgEventCreateMouseEvent(0, dragType, float64(x), float64(y), button)
 		if dragged == 0 {
-			ghostcursor.Hide()
+			ghostcursor.Default().Hide()
 			return fmt.Errorf("failed to create mouse drag event")
 		}
 		cgEventPost(cgHIDEventTap, dragged)
@@ -410,12 +410,12 @@ func dragScreenPoint(start, end LocalPoint, button int32) error {
 	}
 	mouseUp := cgEventCreateMouseEvent(0, upType, float64(end.X), float64(end.Y), button)
 	if mouseUp == 0 {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return fmt.Errorf("failed to create mouse up event")
 	}
 	cgEventPost(cgHIDEventTap, mouseUp)
 	lib.Release(uintptr(mouseUp))
-	ghostcursor.ReleaseAt(end.X, end.Y)
+	ghostcursor.Default().ReleaseAt(end.X, end.Y)
 	return nil
 }
 

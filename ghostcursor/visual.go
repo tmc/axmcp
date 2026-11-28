@@ -534,7 +534,7 @@ func withLayerAnimation(duration time.Duration, fn func()) {
 	tx.Commit()
 }
 
-func flashRect(rect corefoundation.CGRect, p palette, duration time.Duration) {
+func flashRect(rect corefoundation.CGRect, p palette, sharing appkit.NSWindowSharingType, duration time.Duration) {
 	if rect.Size.Width <= 0 || rect.Size.Height <= 0 {
 		return
 	}
@@ -564,7 +564,7 @@ func flashRect(rect corefoundation.CGRect, p palette, duration time.Duration) {
 		win.SetReleasedWhenClosed(false)
 		win.SetLevel(appkit.StatusWindowLevel)
 		win.SetCollectionBehavior(windowCollectionBehavior())
-		win.SetSharingType(defaultController.overlaySharingType())
+		win.SetSharingType(sharing)
 
 		content := appkit.NSViewFromID(win.ContentView().GetID())
 		main := corefoundation.CGRect{

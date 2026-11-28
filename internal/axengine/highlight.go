@@ -8,7 +8,7 @@ import (
 	"github.com/tmc/apple/corefoundation"
 	"github.com/tmc/apple/dispatch"
 	"github.com/tmc/apple/foundation"
-	"github.com/tmc/axmcp/internal/ghostcursor"
+	"github.com/tmc/axmcp/ghostcursor"
 )
 
 const (
@@ -201,7 +201,11 @@ func highlightOCRMatches(capture *ocrCapture, matches []ocrResult, duration time
 		win.SetReleasedWhenClosed(false)
 		win.SetLevel(appkit.StatusWindowLevel)
 		win.SetCollectionBehavior(highlightCollectionBehavior())
-		win.SetSharingType(ghostcursor.OverlaySharingType())
+		if ghostcursor.Default().SharingVisible() {
+			win.SetSharingType(appkit.NSWindowSharingType(1))
+		} else {
+			win.SetSharingType(appkit.NSWindowSharingNone)
+		}
 
 		content := appkit.NSViewFromID(win.ContentView().GetID())
 		glowFill := appkit.NewColorWithSRGBRedGreenBlueAlpha(1.0, 0.68, 0.18, 0.16)

@@ -3,6 +3,7 @@ package axengine
 import (
 	"context"
 	"fmt"
+	"github.com/tmc/axmcp/ghostcursor"
 	"github.com/tmc/axmcp/internal/purego/cfhandle"
 	"os"
 	"os/exec"
@@ -17,7 +18,6 @@ import (
 	"github.com/tmc/apple/objectivec"
 	"github.com/tmc/apple/screencapturekit"
 	"github.com/tmc/apple/x/axuiautomation"
-	"github.com/tmc/axmcp/internal/ghostcursor"
 	"github.com/tmc/axmcp/internal/ui"
 )
 
@@ -310,7 +310,7 @@ func captureWindowCG(win windowInfo) ([]byte, error) {
 				png, err := cgImageToPNG(img)
 				if err == nil {
 					if rect, ok := win.rect(); ok {
-						ghostcursor.FlashCaptureRect(rect)
+						flashCaptureRect(rect)
 						noteCLIVisualFeedback()
 					}
 				}
@@ -388,7 +388,7 @@ func captureRect(rect corefoundation.CGRect) ([]byte, error) {
 		return nil, fmt.Errorf("screencapture %s produced empty output", rectArg)
 	}
 	diagf("captureRect: got %d bytes\n", len(data))
-	ghostcursor.FlashCaptureRect(rect)
+	flashCaptureRect(rect)
 	noteCLIVisualFeedback()
 	return data, nil
 }
@@ -509,7 +509,7 @@ func captureWindowSCK(ctx context.Context, windowID uint32) ([]byte, error) {
 	defer coregraphics.CGImageRelease(img)
 	png, err := cgImageToPNG(img)
 	if err == nil {
-		ghostcursor.FlashCaptureRect(frame)
+		flashCaptureRect(frame)
 		noteCLIVisualFeedback()
 	}
 	return png, err
@@ -550,7 +550,7 @@ func captureFullScreen() ([]byte, error) {
 	defer coregraphics.CGImageRelease(img)
 	png, err := cgImageToPNG(img)
 	if err == nil {
-		ghostcursor.FlashCaptureRect(coregraphics.CGDisplayBounds(coregraphics.CGMainDisplayID()))
+		flashCaptureRect(coregraphics.CGDisplayBounds(coregraphics.CGMainDisplayID()))
 		noteCLIVisualFeedback()
 	}
 	return png, err
@@ -577,4 +577,11 @@ func cgImageToPNG(img coregraphics.CGImageRef) ([]byte, error) {
 	result := make([]byte, length)
 	copy(result, raw)
 	return result, nil
+}
+
+func flashCaptureRect(rect corefoundation.CGRect) {
+	ghostcursor.Default().FlashCaptureRect(ghostcursor.Rect{
+		X: rect.Origin.X, Y: rect.Origin.Y,
+		Width: rect.Size.Width, Height: rect.Size.Height,
+	})
 }

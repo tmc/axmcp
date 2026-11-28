@@ -8,7 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/apple/x/axuiautomation"
-	"github.com/tmc/axmcp/internal/ghostcursor"
+	"github.com/tmc/axmcp/ghostcursor"
 )
 
 func registerAXWindowTools(s *mcp.Server) {

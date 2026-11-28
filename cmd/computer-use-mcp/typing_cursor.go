@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/tmc/apple/x/axuiautomation"
-	"github.com/tmc/axmcp/internal/ghostcursor"
+	"github.com/tmc/axmcp/ghostcursor"
 )
 
 func beginTypingCursor(el *axuiautomation.Element) func() {

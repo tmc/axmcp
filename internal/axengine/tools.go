@@ -23,7 +23,6 @@ import (
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
 	"github.com/tmc/axmcp/internal/focusless"
-	"github.com/tmc/axmcp/internal/ghostcursor"
 	"github.com/tmc/axmcp/internal/ui"
 )
 
@@ -1209,7 +1208,7 @@ func captureElementOrWindow(appName string, isElement bool, el *axuiautomation.E
 		return nil, fmt.Errorf("screenshot: %w", err)
 	}
 	frame := el.Frame()
-	ghostcursor.FlashCaptureRect(corefoundation.CGRect{
+	flashCaptureRect(corefoundation.CGRect{
 		Origin: corefoundation.CGPoint{X: frame.Origin.X, Y: frame.Origin.Y},
 		Size:   corefoundation.CGSize{Width: frame.Size.Width, Height: frame.Size.Height},
 	})

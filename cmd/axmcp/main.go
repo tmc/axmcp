@@ -23,10 +23,10 @@ import (
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/foundation"
 	"github.com/tmc/axmcp"
+	"github.com/tmc/axmcp/ghostcursor"
 	"github.com/tmc/axmcp/internal/axengine"
 	"github.com/tmc/axmcp/internal/buildversion"
 	"github.com/tmc/axmcp/internal/cmdflag"
-	"github.com/tmc/axmcp/internal/ghostcursor"
 	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/axmcp/internal/ui"
 	"github.com/tmc/axmcp/internal/ui/permissions"
@@ -324,8 +324,7 @@ func main() {
 	eyecandy.CometTrail = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.comet_trail", false)
 	eyecandy.VelocityTilt = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.velocity_tilt", false)
 	eyecandy.HolographicOCR = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.holographic_ocr", false)
-	eyecandy.LiquidLens = eyecandyEnabled && axengine.EnvFlag("ux.ghostcursor.liquid_lens", false)
-	ghostcursor.Configure(ghostcursor.Config{
+	ghostcursor.Default().Configure(ghostcursor.Config{
 		Enabled:  ghostCursorEnabled,
 		Theme:    ghostcursor.ThemeCodex,
 		Eyecandy: eyecandy,

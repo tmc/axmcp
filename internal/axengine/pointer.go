@@ -15,7 +15,7 @@ import (
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/coregraphics"
 	"github.com/tmc/apple/x/axuiautomation"
-	"github.com/tmc/axmcp/internal/ghostcursor"
+	"github.com/tmc/axmcp/ghostcursor"
 )
 
 const (
@@ -83,7 +83,7 @@ func targetVisible(el *axuiautomation.Element) bool {
 // so callers can treat it as a no-op. When owner is non-nil and its app is
 // not frontmost, the overlay is suppressed entirely (no glide, no flash).
 func glideCursorTo(x, y int, owner *axuiautomation.Element) {
-	if !ghostcursor.Enabled() || !targetVisible(owner) {
+	if !ghostcursor.Default().Enabled() || !targetVisible(owner) {
 		return
 	}
 	primeGhostCursor()
@@ -118,7 +118,7 @@ const glideTrackSegments = 4
 // drift away from.
 func glideCursorToAnchor(anchor clickAnchor, x, y int) (int, int) {
 	owner := anchor.owner()
-	if !ghostcursor.Enabled() || !targetVisible(owner) {
+	if !ghostcursor.Default().Enabled() || !targetVisible(owner) {
 		return x, y
 	}
 	primeGhostCursor()
@@ -267,7 +267,7 @@ func hoverScreenPoint(x, y int) error {
 	if cgWarpMouseCursorPosition == nil {
 		return fmt.Errorf("CGWarpMouseCursorPosition not available")
 	}
-	ghostcursor.HoverAt(x, y)
+	ghostcursor.Default().HoverAt(x, y)
 	noteCLIVisualFeedback()
 	cgWarpMouseCursorPosition(float64(x), float64(y))
 	return nil
@@ -425,14 +425,14 @@ func dragScreenPath(points []dragPoint, button int32, curve ghostcursor.CurveSty
 	}
 
 	start := points[0]
-	ghostcursor.PressAt(start.X, start.Y)
+	ghostcursor.Default().PressAt(start.X, start.Y)
 	noteCLIVisualFeedback()
 	cgWarpMouseCursorPosition(float64(start.X), float64(start.Y))
 	time.Sleep(10 * time.Millisecond)
 
 	mouseDown := cgEventCreateMouseEvent(0, downType, float64(start.X), float64(start.Y), button)
 	if mouseDown == 0 {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return fmt.Errorf("failed to create mouse down event")
 	}
 	cgEventPost(cgHIDEventTap, mouseDown)
@@ -444,12 +444,12 @@ func dragScreenPath(points []dragPoint, button int32, curve ghostcursor.CurveSty
 	release := func() error {
 		mouseUp := cgEventCreateMouseEvent(0, upType, float64(last.X), float64(last.Y), button)
 		if mouseUp == 0 {
-			ghostcursor.Hide()
+			ghostcursor.Default().Hide()
 			return fmt.Errorf("failed to create mouse up event")
 		}
 		cgEventPost(cgHIDEventTap, mouseUp)
 		cfhandle.Release(uintptr(mouseUp))
-		ghostcursor.ReleaseAt(last.X, last.Y)
+		ghostcursor.Default().ReleaseAt(last.X, last.Y)
 		return nil
 	}
 
@@ -478,7 +478,7 @@ func dragScreenPath(points []dragPoint, button int32, curve ghostcursor.CurveSty
 		for j := 1; j < len(path); j++ {
 			x := int(math.Round(path[j].X))
 			y := int(math.Round(path[j].Y))
-			ghostcursor.DragTo(x, y)
+			ghostcursor.Default().DragTo(x, y)
 			dragged := cgEventCreateMouseEvent(0, draggedType, float64(x), float64(y), button)
 			if dragged == 0 {
 				release()
@@ -515,12 +515,12 @@ func doubleClickScreenPoint(x, y int, anchor clickAnchor) error {
 	flashClickActivity(x, y, owner)
 	noteCLIVisualFeedback()
 	if err := postMouseClickEvent(x, y, cgEventLeftMouseDown, cgEventLeftMouseUp, cgMouseButtonLeft, 1); err != nil {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return err
 	}
 	time.Sleep(50 * time.Millisecond)
 	if err := postMouseClickEvent(x, y, cgEventLeftMouseDown, cgEventLeftMouseUp, cgMouseButtonLeft, 2); err != nil {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return err
 	}
 	settleClickActivity(x, y, owner)
@@ -544,7 +544,7 @@ func mouseClickScreenPoint(x, y int, downType, upType, button int32, anchor clic
 	flashClickActivity(x, y, owner)
 	noteCLIVisualFeedback()
 	if err := postMouseClickEvent(x, y, downType, upType, button, 0); err != nil {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return err
 	}
 	settleClickActivity(x, y, owner)
@@ -555,7 +555,7 @@ func mouseClickScreenPoint(x, y int, downType, upType, button int32, anchor clic
 // pauseForCursor sleeps for d only when the ghost overlay is actually being
 // drawn for owner — there's no point pacing for invisible animations.
 func pauseForCursor(owner *axuiautomation.Element, d time.Duration) {
-	if d <= 0 || !ghostcursor.Enabled() || !targetVisible(owner) {
+	if d <= 0 || !ghostcursor.Default().Enabled() || !targetVisible(owner) {
 		return
 	}
 	time.Sleep(d)
@@ -631,14 +631,14 @@ func dragScreenPoint(startX, startY, endX, endY int, button int32, steps int, du
 		}
 	}
 
-	ghostcursor.PressAt(startX, startY)
+	ghostcursor.Default().PressAt(startX, startY)
 	noteCLIVisualFeedback()
 	cgWarpMouseCursorPosition(float64(startX), float64(startY))
 	time.Sleep(10 * time.Millisecond)
 
 	mouseDown := cgEventCreateMouseEvent(0, downType, float64(startX), float64(startY), button)
 	if mouseDown == 0 {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return fmt.Errorf("failed to create mouse down event")
 	}
 	cgEventPost(cgHIDEventTap, mouseDown)
@@ -650,19 +650,19 @@ func dragScreenPoint(startX, startY, endX, endY int, button int32, steps int, du
 	release := func() error {
 		mouseUp := cgEventCreateMouseEvent(0, upType, float64(lastX), float64(lastY), button)
 		if mouseUp == 0 {
-			ghostcursor.Hide()
+			ghostcursor.Default().Hide()
 			return fmt.Errorf("failed to create mouse up event")
 		}
 		cgEventPost(cgHIDEventTap, mouseUp)
 		cfhandle.Release(uintptr(mouseUp))
-		ghostcursor.ReleaseAt(lastX, lastY)
+		ghostcursor.Default().ReleaseAt(lastX, lastY)
 		return nil
 	}
 
 	for i := 1; i < len(path); i++ {
 		x := int(math.Round(path[i].X))
 		y := int(math.Round(path[i].Y))
-		ghostcursor.DragTo(x, y)
+		ghostcursor.Default().DragTo(x, y)
 		dragged := cgEventCreateMouseEvent(0, draggedType, float64(x), float64(y), button)
 		if dragged == 0 {
 			release()
@@ -819,7 +819,7 @@ func performAXPress(snapshot elementSnapshot) (string, error) {
 	flashClickActivity(x, y, snapshot.element)
 	noteCLIVisualFeedback()
 	if err := snapshot.element.PerformAction("AXPress"); err != nil {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return "", err
 	}
 	settleClickActivity(x, y, snapshot.element)
@@ -858,7 +858,7 @@ func performAXShowMenu(snapshot elementSnapshot) (string, error) {
 	flashClickActivity(x, y, snapshot.element)
 	noteCLIVisualFeedback()
 	if err := snapshot.element.PerformAction("AXShowMenu"); err != nil {
-		ghostcursor.Hide()
+		ghostcursor.Default().Hide()
 		return "", err
 	}
 	settleClickActivity(x, y, snapshot.element)

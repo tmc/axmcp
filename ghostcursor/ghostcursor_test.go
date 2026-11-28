@@ -418,12 +418,8 @@ func TestMoveGateSignalsOnMaxWait(t *testing.T) {
 func TestNormalizeEyecandyDisablesUnsupportedFlagsOnAMD64(t *testing.T) {
 	got := normalizeEyecandy(EyecandyConfig{
 		HolographicOCR: true,
-		LiquidLens:     true,
 		RippleOnClick:  true,
 	})
-	if got.LiquidLens {
-		t.Fatal("LiquidLens stayed enabled")
-	}
 	if runtime.GOARCH == "amd64" && got.HolographicOCR {
 		t.Fatal("HolographicOCR stayed enabled on amd64")
 	}

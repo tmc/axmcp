@@ -13,7 +13,6 @@ import (
 	"github.com/tmc/apple/foundation"
 	"github.com/tmc/apple/vision"
 	"github.com/tmc/apple/x/axuiautomation"
-	"github.com/tmc/axmcp/internal/ghostcursor"
 	"github.com/tmc/axmcp/internal/ui"
 )
 
@@ -286,7 +285,7 @@ func ocrElementCapture(el *axuiautomation.Element, opts ocrOptions) ([]ocrResult
 	if err != nil {
 		return nil, nil, fmt.Errorf("screenshot: %w", err)
 	}
-	ghostcursor.FlashCaptureRect(corefoundation.CGRect{
+	flashCaptureRect(corefoundation.CGRect{
 		Origin: corefoundation.CGPoint{X: frame.Origin.X, Y: frame.Origin.Y},
 		Size:   corefoundation.CGSize{Width: frame.Size.Width, Height: frame.Size.Height},
 	})

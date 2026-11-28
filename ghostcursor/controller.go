@@ -80,7 +80,7 @@ func New(cfg Config) *Controller {
 }
 
 // Close releases AppKit and monitoring resources held by the controller.
-func (c *Controller) Close() {
+func (c *Controller) Close() error {
 	c.seq.Add(1)
 	c.mu.Lock()
 	c.enabled = false
@@ -89,7 +89,7 @@ func (c *Controller) Close() {
 	c.mu.Unlock()
 
 	if !c.hasWindow.Load() {
-		return
+		return nil
 	}
 	runOnMain(func() {
 		c.stopObservers()
@@ -106,6 +106,7 @@ func (c *Controller) Close() {
 		c.root = quartzcore.CALayer{}
 		c.trail = quartzcore.CAEmitterLayer{}
 	})
+	return nil
 }
 
 func windowCollectionBehavior() appkit.NSWindowCollectionBehavior {
