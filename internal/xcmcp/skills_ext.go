@@ -111,6 +111,100 @@ func registerSkillResources(s *mcp.Server) {
 	})
 }
 
+type listSkillsInput struct{}
+
+type skillSummary struct {
+	Name        string   `json:"name"`
+	URI         string   `json:"uri"`
+	Description string   `json:"description,omitempty"`
+	Files       []string `json:"files,omitempty"`
+}
+
+type listSkillsOutput struct {
+	Skills []skillSummary `json:"skills"`
+}
+
+type getSkillInput struct {
+	Name string `json:"name"`
+	File string `json:"file,omitempty"`
+}
+
+type getSkillOutput struct {
+	Name    string `json:"name"`
+	URI     string `json:"uri"`
+	Content string `json:"content"`
+}
+
+// registerSkillTools registers list_skills and get_skill fallback tools so
+// MCP clients that do not implement the io.modelcontextprotocol/skills
+// extension can still discover and read embedded and exported Xcode skills.
+func registerSkillTools(s *mcp.Server) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_skills",
+		Title:       "List Skills",
+		Description: "List embedded xcmcp skills and lazily exported Xcode agent skills (fallback for clients without the MCP Skills extension).",
+		Annotations: readOnlyTool("List Skills"),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listSkillsInput) (*mcp.CallToolResult, listSkillsOutput, error) {
+		skills, err := allSkills(ctx)
+		if err != nil {
+			return errResult("list skills: " + err.Error()), listSkillsOutput{}, nil
+		}
+		out := make([]skillSummary, 0, len(skills))
+		for _, sk := range skills {
+			files := make([]string, 0, len(sk.entry.Resources))
+			for _, r := range sk.entry.Resources {
+				if _, rel, ok := strings.Cut(strings.TrimPrefix(r.URI, "skill://"), "/"); ok {
+					files = append(files, rel)
+				}
+			}
+			out = append(out, skillSummary{
+				Name:        sk.entry.Frontmatter["name"],
+				URI:         sk.entry.URI,
+				Description: sk.entry.Frontmatter["description"],
+				Files:       files,
+			})
+		}
+		return &mcp.CallToolResult{}, listSkillsOutput{Skills: out}, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_skill",
+		Title:       "Get Skill",
+		Description: "Read the markdown body of an embedded or exported Xcode skill by name (and optional relative reference file, default SKILL.md).",
+		Annotations: readOnlyTool("Get Skill"),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args getSkillInput) (*mcp.CallToolResult, getSkillOutput, error) {
+		name := strings.TrimSpace(args.Name)
+		if name == "" {
+			return errResult("skill name is required"), getSkillOutput{}, nil
+		}
+		normName := strings.ReplaceAll(name, "_", "-")
+		file := strings.TrimSpace(args.File)
+		if file == "" {
+			file = "SKILL.md"
+		}
+		skills, err := allSkills(ctx)
+		if err != nil {
+			return errResult("load skills: " + err.Error()), getSkillOutput{}, nil
+		}
+		for _, sk := range skills {
+			skName := sk.entry.Frontmatter["name"]
+			if skName != name && skName != normName {
+				continue
+			}
+			data, ok := sk.files[file]
+			if !ok {
+				return errResult(fmt.Sprintf("skill %q has no file %q", skName, file)), getSkillOutput{}, nil
+			}
+			return &mcp.CallToolResult{}, getSkillOutput{
+				Name:    skName,
+				URI:     skillURI(skName, file),
+				Content: string(data),
+			}, nil
+		}
+		return errResult(fmt.Sprintf("unknown skill %q", name)), getSkillOutput{}, nil
+	})
+}
+
 type skillEntry struct {
 	URI         string            `json:"uri"`
 	Frontmatter map[string]string `json:"frontmatter"`

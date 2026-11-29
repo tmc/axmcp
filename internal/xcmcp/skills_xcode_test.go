@@ -102,11 +102,15 @@ func TestLoadXcodeSkillsCachedAndExposed(t *testing.T) {
 		t.Fatalf("skillsGet URI = %q", got.Skill.URI)
 	}
 
-	// Verify skill:// resource template serves nested reference files.
+	// Verify skill:// resource template and list_skills / get_skill fallback tools.
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, &mcp.ServerOptions{
-		Capabilities: &mcp.ServerCapabilities{Resources: &mcp.ResourceCapabilities{}},
+		Capabilities: &mcp.ServerCapabilities{
+			Tools:     &mcp.ToolCapabilities{},
+			Resources: &mcp.ResourceCapabilities{},
+		},
 	})
 	registerSkillResources(server)
+	registerSkillTools(server)
 	ct, st := mcp.NewInMemoryTransports()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -128,5 +132,20 @@ func TestLoadXcodeSkillsCachedAndExposed(t *testing.T) {
 	}
 	if len(readRes.Contents) != 1 || !strings.Contains(readRes.Contents[0].Text, "# Generable") {
 		t.Fatalf("unexpected resource contents: %+v", readRes.Contents)
+	}
+
+	listToolRes, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "list_skills"})
+	if err != nil || listToolRes.IsError {
+		t.Fatalf("list_skills failed: err=%v res=%+v", err, listToolRes)
+	}
+	getToolRes, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "get_skill",
+		Arguments: map[string]any{"name": "foundation_models_specialist", "file": "references/generable.md"},
+	})
+	if err != nil || getToolRes.IsError {
+		t.Fatalf("get_skill failed: err=%v res=%+v", err, getToolRes)
+	}
+	if len(getToolRes.Content) == 0 || !strings.Contains(getToolRes.Content[0].(*mcp.TextContent).Text, "# Generable") {
+		t.Fatalf("unexpected get_skill content: %+v", getToolRes.Content)
 	}
 }

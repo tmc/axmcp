@@ -52,10 +52,11 @@ struct MyTests {
 - Before renaming a type, function, or property, search for all references in the project.
 - After adding a new enum case, property, or file, verify it is referenced everywhere needed.
 
-## New Xcode 26 APIs
+## New Xcode 26 / 27 APIs
 
-When working with any of the following, search documentation before writing code:
-- **Liquid Glass** — new design language across AppKit, SwiftUI, UIKit, and WidgetKit
-- **FoundationModels** — on-device large language model framework with structured generation
-- **SwiftUI representable changes** — APIs previously requiring UIViewRepresentable may now
+When working with any of the following, search documentation or the exported Xcode skills before writing code:
+- **Liquid Glass** — design language across AppKit, SwiftUI, UIKit, and WidgetKit
+- **FoundationModels** — on-device large language model framework with structured generation (`@Generable`, tool calling)
+- **SwiftUI representable & macOS touch gesture updates** — prefer native SwiftUI APIs and check `swiftui-whats-new-27` / `macos-touch-gestures`
+- **App Intents & Siri App Integration** — check `app-intents-whats-new-27` / `siri-app-integration`
   have native SwiftUI equivalents

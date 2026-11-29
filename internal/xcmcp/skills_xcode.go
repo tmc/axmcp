@@ -44,6 +44,9 @@ func defaultXcodeSkillsCacheRoot() (string, error) {
 
 func exportXcodeSkillsCommand(ctx context.Context, outputDir string) error {
 	cmd := exec.CommandContext(ctx, "xcrun", "mcpbridge", "run-agent", "skills", "export", "--output-dir", outputDir)
+	if devDir := activeXcodeDeveloperDir(); devDir != "" {
+		cmd.Env = append(os.Environ(), "DEVELOPER_DIR="+devDir)
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("xcrun mcpbridge run-agent skills export: %w (%s)", err, strings.TrimSpace(string(out)))

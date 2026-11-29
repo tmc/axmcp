@@ -141,6 +141,7 @@ func (opts Options) Run() {
 	// Register native xcmcp tools (skipped with --xcode-only)
 	if !opts.xcodeOnly {
 		registerCoreTools(server)
+		registerSkillTools(server)
 		// list_toolsets + enable_toolset — declares all optional categories.
 		registerToolsetTools(server)
 
