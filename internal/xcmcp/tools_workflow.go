@@ -66,14 +66,15 @@ type RenderAllPreviewsInput struct {
 }
 
 type PreviewRenderResult struct {
-	SourceFile        string `json:"source_file"`
-	PreviewIndex      int    `json:"preview_index"`
-	Success           bool   `json:"success"`
-	SnapshotPath      string `json:"snapshot_path,omitempty"`
-	MIMEType          string `json:"mime_type,omitempty"`
-	ViewHierarchy     string `json:"view_hierarchy,omitempty"`
-	AccessibilityTree string `json:"accessibility_tree,omitempty"`
-	Error             string `json:"error,omitempty"`
+	SourceFile              string         `json:"source_file"`
+	PreviewIndex            int            `json:"preview_index"`
+	Success                 bool           `json:"success"`
+	SnapshotPath            string         `json:"snapshot_path,omitempty"`
+	MIMEType                string         `json:"mime_type,omitempty"`
+	ViewHierarchy           string         `json:"view_hierarchy,omitempty"`
+	AccessibilityTree       string         `json:"accessibility_tree,omitempty"`
+	ProducibleOutputsByMode map[string]any `json:"producible_outputs_by_mode,omitempty"`
+	Error                   string         `json:"error,omitempty"`
 }
 
 type RenderAllPreviewsOutput struct {
@@ -329,7 +330,7 @@ func renderAllPreviews(ctx context.Context, args RenderAllPreviewsInput) (Render
 				results = append(results, result)
 				continue
 			}
-			result.ViewHierarchy, result.AccessibilityTree = extractPreviewTrees(callResult)
+			result.ViewHierarchy, result.AccessibilityTree, result.ProducibleOutputsByMode = extractPreviewMetadata(callResult)
 			image, mime, err := extractImageContent(callResult)
 			if err != nil {
 				if result.ViewHierarchy != "" || result.AccessibilityTree != "" {
@@ -493,12 +494,17 @@ func unwrapPathError(err error) error {
 	return err
 }
 
-func extractPreviewTrees(result *mcp.CallToolResult) (viewHierarchy, accessibilityTree string) {
+func extractPreviewMetadata(result *mcp.CallToolResult) (viewHierarchy, accessibilityTree string, producibleOutputs map[string]any) {
 	var payload map[string]any
 	if err := decodeBridgeResult(result, &payload); err != nil {
-		return "", ""
+		return "", "", nil
 	}
-	return extractTextualDescription(payload["viewHierarchy"]), extractTextualDescription(payload["accessibilityTree"])
+	if m, ok := payload["producibleOutputsByMode"].(map[string]any); ok && len(m) > 0 {
+		producibleOutputs = m
+	} else if m, ok := payload["producible_outputs_by_mode"].(map[string]any); ok && len(m) > 0 {
+		producibleOutputs = m
+	}
+	return extractTextualDescription(payload["viewHierarchy"]), extractTextualDescription(payload["accessibilityTree"]), producibleOutputs
 }
 
 func extractTextualDescription(v any) string {

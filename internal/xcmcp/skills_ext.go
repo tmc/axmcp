@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -48,8 +49,8 @@ func skillURI(name, file string) string {
 }
 
 // registerSkillResources exposes every embedded skill as a skill://<name>/SKILL.md
-// MCP resource. The exact embedded bytes are served so that skills/list SHA-256
-// digests match the resource body.
+// MCP resource and registers a resource template so lazily exported Xcode skills
+// and their reference files can also be read via skill://<name>/<path>.
 func registerSkillResources(s *mcp.Server) {
 	for _, sk := range embeddedSkills {
 		sk := sk
@@ -73,6 +74,41 @@ func registerSkillResources(s *mcp.Server) {
 			}, nil
 		})
 	}
+
+	s.AddResourceTemplate(&mcp.ResourceTemplate{
+		URITemplate: "skill://{name}/{+file}",
+		Name:        "xcode-skill-file",
+		Description: "Read a skill document or reference file from embedded or exported Xcode skills",
+		MIMEType:    "text/markdown",
+	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		rest, ok := strings.CutPrefix(req.Params.URI, "skill://")
+		if !ok {
+			return nil, mcp.ResourceNotFoundError(req.Params.URI)
+		}
+		name, file, ok := strings.Cut(rest, "/")
+		if !ok || name == "" || file == "" {
+			return nil, mcp.ResourceNotFoundError(req.Params.URI)
+		}
+		skills, err := allSkills(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, sk := range skills {
+			if sk.entry.Frontmatter["name"] != name {
+				continue
+			}
+			if data, ok := sk.files[file]; ok {
+				return &mcp.ReadResourceResult{
+					Contents: []*mcp.ResourceContents{{
+						URI:      req.Params.URI,
+						MIMEType: "text/markdown",
+						Text:     string(data),
+					}},
+				}, nil
+			}
+		}
+		return nil, mcp.ResourceNotFoundError(req.Params.URI)
+	})
 }
 
 type skillEntry struct {
@@ -126,39 +162,39 @@ type skillsGetResult struct {
 	CacheScope string     `json:"cacheScope"`
 }
 
-func skillsList() (any, error) {
+func skillsList(ctx context.Context) (any, error) {
+	skills, err := allSkills(ctx)
+	if err != nil {
+		return nil, &jsonrpc.Error{Code: -32603, Message: err.Error()}
+	}
 	res := skillsListResult{
 		ResultType: "complete",
-		Skills:     make([]skillEntry, 0, len(embeddedSkills)),
+		Skills:     make([]skillEntry, 0, len(skills)),
 		TTLMs:      skillsTTLMs,
 		CacheScope: "public",
 	}
-	for _, sk := range embeddedSkills {
-		e, err := newSkillEntry(sk)
-		if err != nil {
-			return nil, &jsonrpc.Error{Code: -32603, Message: err.Error()}
-		}
-		res.Skills = append(res.Skills, e)
+	for _, sk := range skills {
+		res.Skills = append(res.Skills, sk.entry)
 	}
 	return res, nil
 }
 
-func skillsGet(params json.RawMessage) (any, error) {
+func skillsGet(ctx context.Context, params json.RawMessage) (any, error) {
 	var p skillsGetParams
 	if err := json.Unmarshal(params, &p); err != nil || p.URI == "" {
 		return nil, &jsonrpc.Error{Code: -32602, Message: "skills/get: uri is required"}
 	}
-	for _, sk := range embeddedSkills {
-		if skillURI(sk.Name, "SKILL.md") != p.URI {
+	skills, err := allSkills(ctx)
+	if err != nil {
+		return nil, &jsonrpc.Error{Code: -32603, Message: err.Error()}
+	}
+	for _, sk := range skills {
+		if sk.entry.URI != p.URI {
 			continue
-		}
-		e, err := newSkillEntry(sk)
-		if err != nil {
-			return nil, &jsonrpc.Error{Code: -32603, Message: err.Error()}
 		}
 		return skillsGetResult{
 			ResultType: "complete",
-			Skill:      e,
+			Skill:      sk.entry,
 			TTLMs:      skillsTTLMs,
 			CacheScope: "public",
 		}, nil
@@ -202,9 +238,9 @@ func (c skillsConn) Read(ctx context.Context) (jsonrpc.Message, error) {
 		var result any
 		switch req.Method {
 		case "skills/list":
-			result, err = skillsList()
+			result, err = skillsList(ctx)
 		case "skills/get":
-			result, err = skillsGet(req.Params)
+			result, err = skillsGet(ctx, req.Params)
 		default:
 			return msg, nil
 		}

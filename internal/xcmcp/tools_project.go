@@ -3,6 +3,7 @@ package xcmcp
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/axmcp/internal/project"
@@ -107,20 +108,47 @@ func registerListSchemes(s *mcp.Server) {
 
 // Show Build Settings
 type ShowBuildSettingsInput struct {
-	Path          string `json:"path"`
-	Scheme        string `json:"scheme,omitempty"`
-	Configuration string `json:"configuration,omitempty"`
+	Path              string   `json:"path"`
+	Scheme            string   `json:"scheme,omitempty"`
+	Configuration     string   `json:"configuration,omitempty"`
+	BuildSettingNames []string `json:"build_setting_names,omitempty"`
 }
 
 type ShowBuildSettingsOutput struct {
 	Settings map[string]string `json:"settings"`
+	NotFound []string          `json:"not_found,omitempty"`
+}
+
+func filterBuildSettings(all map[string]string, names []string) (map[string]string, []string) {
+	if len(names) == 0 {
+		if all == nil {
+			return map[string]string{}, nil
+		}
+		return all, nil
+	}
+	filtered := make(map[string]string, len(names))
+	var notFound []string
+	seen := make(map[string]bool, len(names))
+	for _, raw := range names {
+		key := strings.TrimSpace(raw)
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		if val, ok := all[key]; ok {
+			filtered[key] = val
+		} else {
+			notFound = append(notFound, key)
+		}
+	}
+	return filtered, notFound
 }
 
 func registerShowBuildSettings(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "show_build_settings",
 		Title:       "Show Build Settings",
-		Description: "Get build settings for scheme/config",
+		Description: "Get build settings for scheme/config; pass build_setting_names to return only specific keys and report any not_found keys.",
 		Annotations: readOnlyTool("Show Build Settings"),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args ShowBuildSettingsInput) (*mcp.CallToolResult, ShowBuildSettingsOutput, error) {
 		path, err := inferProjectPath(ctx, req.Session, args.Path)
@@ -153,10 +181,8 @@ func registerShowBuildSettings(s *mcp.Server) {
 			}, ShowBuildSettingsOutput{Settings: map[string]string{}}, nil
 		}
 
-		if settings == nil {
-			settings = map[string]string{}
-		}
-		return &mcp.CallToolResult{}, ShowBuildSettingsOutput{Settings: settings}, nil
+		filtered, notFound := filterBuildSettings(settings, args.BuildSettingNames)
+		return &mcp.CallToolResult{}, ShowBuildSettingsOutput{Settings: filtered, NotFound: notFound}, nil
 	})
 }
 

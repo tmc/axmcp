@@ -16,6 +16,12 @@ import (
 )
 
 func main() {
+	// Handle `xcmcp hook` before macgo.Start so PreToolUse hooks execute in <5ms
+	// without launching an app bundle.
+	if len(os.Args) > 1 && os.Args[1] == "hook" {
+		os.Exit(xcmcp.RunHook(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	}
+
 	runtime.LockOSThread()
 	var opts xcmcp.Options
 	opts.RegisterFlags(flag.CommandLine)

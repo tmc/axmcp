@@ -85,8 +85,17 @@ func TestSkillsTransportListAndGet(t *testing.T) {
 	if listRes.ResultType != "complete" {
 		t.Fatalf("resultType = %q, want complete", listRes.ResultType)
 	}
-	if len(listRes.Skills) != len(embeddedSkills) {
-		t.Fatalf("len(skills) = %d, want %d", len(listRes.Skills), len(embeddedSkills))
+	if len(listRes.Skills) < len(embeddedSkills) {
+		t.Fatalf("len(skills) = %d, want >= %d", len(listRes.Skills), len(embeddedSkills))
+	}
+	seen := make(map[string]bool, len(listRes.Skills))
+	for _, sk := range listRes.Skills {
+		seen[sk.URI] = true
+	}
+	for _, sk := range embeddedSkills {
+		if !seen[skillURI(sk.Name, "SKILL.md")] {
+			t.Fatalf("missing embedded skill %q in skills/list", sk.Name)
+		}
 	}
 
 	// 2. skills/get for a valid skill
