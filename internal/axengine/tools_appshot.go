@@ -71,6 +71,7 @@ func registerAXAppshotCapture(s *mcp.Server, capture func(context.Context, axApp
 		Name:        "ax_appshot",
 		Description: "Capture immutable accessibility context and an optional image of one running app window. Does not launch or activate the app, request permissions, or authorize actions. Image policy is auto, required, or omit.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+		Meta:        alwaysLoadMeta(),
 		InputSchema: map[string]any{"type": "object", "additionalProperties": false, "required": []string{"app"}, "properties": map[string]any{
 			"app":        map[string]any{"type": "string", "minLength": 1},
 			"window_id":  integer(1, int(^uint32(0))),

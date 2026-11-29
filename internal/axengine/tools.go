@@ -457,10 +457,17 @@ func textResult(text string) *mcp.CallToolResult {
 
 type axAppsInput struct{}
 
+const anthropicAlwaysLoadMetaKey = "anthropic/alwaysLoad"
+
+func alwaysLoadMeta() mcp.Meta {
+	return mcp.Meta{anthropicAlwaysLoadMetaKey: true}
+}
+
 func registerAXApps(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_apps",
 		Description: "List running macOS applications with their bundle IDs and PIDs",
+		Meta:        alwaysLoadMeta(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ axAppsInput) (*mcp.CallToolResult, any, error) {
 		out, err := exec.CommandContext(ctx, "lsappinfo", "list").Output()
 		if err != nil {
@@ -530,6 +537,7 @@ func registerAXSnapshot(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_snapshot",
 		Description: "Return a structured AX snapshot with app/window metadata, indexed tree, secondary actions, and optional OCR blocks or base64 screenshot. Defaults to the first app window.",
+		Meta:        alwaysLoadMeta(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axSnapshotInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -574,6 +582,7 @@ func registerAXFind(s *mcp.Server) {
 		Description: "Find AX elements in an app by role, exact text, or substring across title, description, value, and identifier. " +
 			"Set exact=true with contains to require an exact match instead of substring. " +
 			"Set window to scope the search to a specific window title substring.",
+		Meta: alwaysLoadMeta(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axFindInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -681,6 +690,7 @@ func registerAXClick(s *mcp.Server) {
 			"Set exact=true to require an exact text match (prevents 'Settings' from matching 'Services Settings'). " +
 			"Provide x_offset and y_offset to click at a specific point relative to the element's top-left corner. " +
 			"Use the window parameter to avoid matching system menu items when targeting in-window elements.",
+		Meta: alwaysLoadMeta(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axClickInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -790,6 +800,7 @@ func registerAXType(s *mcp.Server) {
 		Name: "ax_type",
 		Description: "Type text into an element found by normalized text lookup across title, description, value, and identifier. " +
 			"When contains is omitted, types into the currently focused element.",
+		Meta: alwaysLoadMeta(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axTypeInput) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.App) == "" {
 			return nil, nil, fmt.Errorf("ax_type: app is required")

@@ -237,3 +237,43 @@ func TestEmbedCLICommandPreservesHostPersistentPreRun(t *testing.T) {
 		t.Fatal("host PersistentPreRun was not called")
 	}
 }
+
+func TestRegisterToolsAlwaysLoadMeta(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "always-load-test", Version: "0.0.1"}, nil)
+	if err := axmcp.RegisterTools(server); err != nil {
+		t.Fatalf("RegisterTools: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverTransport, nil)
+	if err != nil {
+		t.Fatalf("server.Connect: %v", err)
+	}
+	defer serverSession.Close()
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0.0.1"}, nil)
+	clientSession, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatalf("client.Connect: %v", err)
+	}
+	defer clientSession.Close()
+
+	res, err := clientSession.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+
+	var got []string
+	for _, tool := range res.Tools {
+		if tool.Meta != nil && tool.Meta["anthropic/alwaysLoad"] == true {
+			got = append(got, tool.Name)
+		}
+	}
+	slices.Sort(got)
+	want := []string{"ax_apps", "ax_appshot", "ax_click", "ax_find", "ax_snapshot", "ax_type"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("anthropic/alwaysLoad tools = %v, want %v", got, want)
+	}
+}
