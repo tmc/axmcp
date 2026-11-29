@@ -463,10 +463,15 @@ func alwaysLoadMeta() mcp.Meta {
 	return mcp.Meta{anthropicAlwaysLoadMetaKey: true}
 }
 
+func readOnlyAXTool() *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{ReadOnlyHint: true}
+}
+
 func registerAXApps(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_apps",
 		Description: "List running macOS applications with their bundle IDs and PIDs",
+		Annotations: readOnlyAXTool(),
 		Meta:        alwaysLoadMeta(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ axAppsInput) (*mcp.CallToolResult, any, error) {
 		out, err := exec.CommandContext(ctx, "lsappinfo", "list").Output()
@@ -493,6 +498,7 @@ func registerAXTree(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_tree",
 		Description: "Print an indexed AX element tree. Defaults to the first app window; set window to a title substring, app_root=true for the full app tree, json=true for structured output, ocr=true for OCR blocks, and screenshot=true to include a base64 PNG.",
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axTreeInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -537,6 +543,7 @@ func registerAXSnapshot(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_snapshot",
 		Description: "Return a structured AX snapshot with app/window metadata, indexed tree, secondary actions, and optional OCR blocks or base64 screenshot. Defaults to the first app window.",
+		Annotations: readOnlyAXTool(),
 		Meta:        alwaysLoadMeta(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axSnapshotInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
@@ -582,7 +589,8 @@ func registerAXFind(s *mcp.Server) {
 		Description: "Find AX elements in an app by role, exact text, or substring across title, description, value, and identifier. " +
 			"Set exact=true with contains to require an exact match instead of substring. " +
 			"Set window to scope the search to a specific window title substring.",
-		Meta: alwaysLoadMeta(),
+		Annotations: readOnlyAXTool(),
+		Meta:        alwaysLoadMeta(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axFindInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -913,6 +921,7 @@ func registerAXMenuRead(s *mcp.Server) {
 Pass path to list the contents of a menu, e.g. ["File"] or ["File","New"]; omit it to list the menu bar. Pass a path naming a leaf item to report just that item.
 
 Use this instead of ax_menu whenever you only need to know whether an item exists or is enabled. ax_menu presses items, which opens the menu and raises the owning window — on a multi-display setup that steals focus, and in a retry loop it does so repeatedly. Reading presses nothing. Titles match with or without the U+2026 ellipsis, so "Export..." finds "Export…".`,
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axMenuReadInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -950,6 +959,7 @@ func registerAXListWindows(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_list_windows",
 		Description: "List windows for an application by name or bundle ID. Returns window titles, bounds, and display index (0=main).",
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axListWindowsInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -1043,6 +1053,7 @@ func registerAXScreenshot(s *mcp.Server) {
 Prefer targeting a specific element with contains/role for smaller, faster, more token-efficient results. Set window to a title substring when an app has multiple windows and you want a specific one. Full app window captures are larger and should only be used when you need to see the complete window layout.
 
 Set padding to expand the capture rect around a targeted element by N pixels on each side (useful for seeing surrounding context). Set annotated=true to burn OCR match boxes into the returned PNG. Set full_screen=true to capture the entire display (requires explicit opt-in due to large image size). Set artifact_path to save the PNG to a durable file.`,
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axScreenshotInput) (*mcp.CallToolResult, any, error) {
 		var (
 			png   []byte
@@ -1237,6 +1248,7 @@ func registerAXFocus(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "ax_focus",
 		Description: "Get the currently focused AX element in an application",
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axFocusInput) (*mcp.CallToolResult, any, error) {
 		app, err := spinAndOpen(args.App)
 		if err != nil {
@@ -1318,6 +1330,7 @@ func registerAXOCR(s *mcp.Server) {
 			"region restricts recognition to a sub-rectangle {x,y,w,h} in local coordinates, " +
 			"and fast trades accuracy for speed but loses small text entirely. " +
 			"When labels several pixels apart come back fused into one block, that is capture resolution, not a knob: scope the capture with contains/role instead.",
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axOCRInput) (*mcp.CallToolResult, any, error) {
 		capture, err := captureOCRScope(args.App, args.Window, args.Contains, args.Role, ocrOptionsFromArgs(args))
 		if err != nil {

@@ -253,6 +253,7 @@ func registerAXOCRDiff(s *mcp.Server) {
 		Description: "Compare two OCR snapshots and return a git --word-diff style inline diff. " +
 			"Pass before/after as raw text, or pass the JSON output from ax_ocr(json=true). " +
 			"Use format='json' to force OCR JSON normalization, format='text' to diff raw text, or omit it for auto-detection.",
+		Annotations: readOnlyAXTool(),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, args axOCRDiffInput) (*mcp.CallToolResult, any, error) {
 		before, err := normalizeOCRSnapshot(args.Before, args.Format)
 		if err != nil {

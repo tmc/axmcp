@@ -265,15 +265,26 @@ func TestRegisterToolsAlwaysLoadMeta(t *testing.T) {
 		t.Fatalf("ListTools: %v", err)
 	}
 
-	var got []string
+	var got, gotReadOnly []string
 	for _, tool := range res.Tools {
 		if tool.Meta != nil && tool.Meta["anthropic/alwaysLoad"] == true {
 			got = append(got, tool.Name)
+		}
+		if tool.Annotations != nil && tool.Annotations.ReadOnlyHint {
+			gotReadOnly = append(gotReadOnly, tool.Name)
 		}
 	}
 	slices.Sort(got)
 	want := []string{"ax_apps", "ax_appshot", "ax_click", "ax_find", "ax_snapshot", "ax_type"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("anthropic/alwaysLoad tools = %v, want %v", got, want)
+	}
+	slices.Sort(gotReadOnly)
+	wantReadOnly := []string{
+		"ax_apps", "ax_appshot", "ax_find", "ax_focus", "ax_list_windows",
+		"ax_menu_read", "ax_ocr", "ax_ocr_diff", "ax_screenshot", "ax_snapshot", "ax_tree",
+	}
+	if !slices.Equal(gotReadOnly, wantReadOnly) {
+		t.Fatalf("ReadOnlyHint tools = %v, want %v", gotReadOnly, wantReadOnly)
 	}
 }
