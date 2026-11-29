@@ -187,6 +187,7 @@ func TestDebuggingToolsetEnablement(t *testing.T) {
 		"debug_breakpoint_add",
 		"debug_breakpoint_remove",
 		"debug_detach",
+		"lldb_mcp_sessions",
 	} {
 		if !got[name] {
 			t.Fatalf("expected debugging tool %q after enablement", name)

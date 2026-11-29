@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -26,6 +27,24 @@ func TestServerInitializeInstructionsAndCompletions(t *testing.T) {
 	}
 	if initResult.Capabilities == nil || initResult.Capabilities.Completions == nil {
 		t.Fatal("completion capability not advertised")
+	}
+}
+
+func TestServerInstructionsXcode27Guidance(t *testing.T) {
+	got := serverInstructions(true, "")
+	for _, want := range []string{
+		"RunCodeSnippet",
+		"RenderPreview",
+		"XcodeRefreshCodeIssuesInFile",
+		"BuildProject",
+		"DocumentationSearch",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("serverInstructions missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "ExecuteSnippet") {
+		t.Errorf("serverInstructions still references drifted ExecuteSnippet:\n%s", got)
 	}
 }
 

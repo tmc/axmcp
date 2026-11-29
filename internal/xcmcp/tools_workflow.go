@@ -56,20 +56,24 @@ type WaitForAppReadyOutput struct {
 }
 
 type RenderAllPreviewsInput struct {
-	TabIdentifier string   `json:"tab_identifier,omitempty"`
-	Root          string   `json:"root,omitempty"`
-	Glob          string   `json:"glob,omitempty"`
-	Files         []string `json:"files,omitempty"`
-	Timeout       int      `json:"timeout,omitempty"`
+	TabIdentifier           string         `json:"tab_identifier,omitempty"`
+	Root                    string         `json:"root,omitempty"`
+	Glob                    string         `json:"glob,omitempty"`
+	Files                   []string       `json:"files,omitempty"`
+	Timeout                 int            `json:"timeout,omitempty"`
+	PreviewVariantOverrides map[string]any `json:"preview_variant_overrides,omitempty"`
+	AccessibilityMode       bool           `json:"accessibility_mode,omitempty"`
 }
 
 type PreviewRenderResult struct {
-	SourceFile   string `json:"source_file"`
-	PreviewIndex int    `json:"preview_index"`
-	Success      bool   `json:"success"`
-	SnapshotPath string `json:"snapshot_path,omitempty"`
-	MIMEType     string `json:"mime_type,omitempty"`
-	Error        string `json:"error,omitempty"`
+	SourceFile        string `json:"source_file"`
+	PreviewIndex      int    `json:"preview_index"`
+	Success           bool   `json:"success"`
+	SnapshotPath      string `json:"snapshot_path,omitempty"`
+	MIMEType          string `json:"mime_type,omitempty"`
+	ViewHierarchy     string `json:"view_hierarchy,omitempty"`
+	AccessibilityTree string `json:"accessibility_tree,omitempty"`
+	Error             string `json:"error,omitempty"`
 }
 
 type RenderAllPreviewsOutput struct {
@@ -307,19 +311,32 @@ func renderAllPreviews(ctx context.Context, args RenderAllPreviewsInput) (Render
 		}
 		for i := 0; i < count; i++ {
 			result := PreviewRenderResult{SourceFile: sourcePath, PreviewIndex: i}
-			callResult, err := bridge.callTool(ctx, "RenderPreview", map[string]any{
+			params := map[string]any{
 				"tabIdentifier":                tabIdentifier,
 				"sourceFilePath":               sourcePath,
 				"previewDefinitionIndexInFile": i,
 				"timeout":                      timeout,
-			})
+			}
+			if len(args.PreviewVariantOverrides) > 0 {
+				params["previewVariantOverrides"] = args.PreviewVariantOverrides
+			}
+			if args.AccessibilityMode {
+				params["accessibilityMode"] = true
+			}
+			callResult, err := bridge.callTool(ctx, "RenderPreview", params)
 			if err != nil {
 				result.Error = err.Error()
 				results = append(results, result)
 				continue
 			}
+			result.ViewHierarchy, result.AccessibilityTree = extractPreviewTrees(callResult)
 			image, mime, err := extractImageContent(callResult)
 			if err != nil {
+				if result.ViewHierarchy != "" || result.AccessibilityTree != "" {
+					result.Success = true
+					results = append(results, result)
+					continue
+				}
 				result.Error = err.Error()
 				results = append(results, result)
 				continue
@@ -474,6 +491,29 @@ func unwrapPathError(err error) error {
 		return pathErr
 	}
 	return err
+}
+
+func extractPreviewTrees(result *mcp.CallToolResult) (viewHierarchy, accessibilityTree string) {
+	var payload map[string]any
+	if err := decodeBridgeResult(result, &payload); err != nil {
+		return "", ""
+	}
+	return extractTextualDescription(payload["viewHierarchy"]), extractTextualDescription(payload["accessibilityTree"])
+}
+
+func extractTextualDescription(v any) string {
+	switch val := v.(type) {
+	case string:
+		return val
+	case map[string]any:
+		if s, ok := val["textualDescription"].(string); ok {
+			return s
+		}
+		if s, ok := val["textual_description"].(string); ok {
+			return s
+		}
+	}
+	return ""
 }
 
 func extractImageContent(result *mcp.CallToolResult) ([]byte, string, error) {

@@ -146,14 +146,14 @@ func addXcodeBridgeToolset(prefix string, buildErrors *buildErrorPoller, wait bo
 			// No usable cache: discover from the bridge now.
 			//
 			// Wait for Accessibility trust before attempting to auto-allow
-			// the Xcode MCP permission dialog. Without AX permission, the
-			// auto-clicker cannot interact with Xcode's UI. Discovery is
-			// still worth attempting if trust never arrives, so the wait is
-			// bounded — an unbounded wait leaves this goroutine spinning for
-			// the life of the process and keeps it from exiting.
-			if !waitForAccessibilityTrust(accessibilityTrustTimeout) {
-				slog.Warn("accessibility not trusted; xcode dialog auto-allow disabled",
-					"waited", accessibilityTrustTimeout)
+			// the Xcode MCP permission dialog. When the headless mcp-server
+			// daemon is handling requests (without an explicit GUI Xcode PID),
+			// no AX dialog is shown.
+			if needsXcodeAutoAllowDialog() {
+				if !waitForAccessibilityTrust(accessibilityTrustTimeout) {
+					slog.Warn("accessibility not trusted; xcode dialog auto-allow disabled",
+						"waited", accessibilityTrustTimeout)
+				}
 			}
 
 			const maxRetries = 5
@@ -196,6 +196,7 @@ func registerToolsetTools(s *mcp.Server) {
 
 	// list_toolsets — discover available optional tool groups
 	mcp.AddTool(s, &mcp.Tool{
+		Meta:        alwaysLoadMeta(),
 		Name:        "list_toolsets",
 		Description: "List available optional tool categories. Use enable_toolset to add tools from a category to this session.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, struct {
@@ -216,6 +217,7 @@ func registerToolsetTools(s *mcp.Server) {
 
 	// enable_toolset — dynamically register a category's tools
 	mcp.AddTool(s, &mcp.Tool{
+		Meta:        alwaysLoadMeta(),
 		Name:        "enable_toolset",
 		Description: sb.String(),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {

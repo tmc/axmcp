@@ -18,14 +18,40 @@ import (
 	"github.com/tmc/axmcp/internal/buildversion"
 )
 
-const xcodeToolDiscoveryTimeout = 10 * time.Second
+const (
+	xcodeToolDiscoveryTimeout   = 10 * time.Second
+	headlessMCPServerTimeout    = 2 * time.Second
+	anthropicAlwaysLoadMetaKey  = "anthropic/alwaysLoad"
+)
 
 // bridgeSessionOptions pins mcpbridge sessions to the initialize handshake.
 // Without a version the SDK first probes with the 2026-07-28 server/discover
 // request, which mcpbridge predates.
 var bridgeSessionOptions = &mcp.ClientSessionOptions{ProtocolVersion: "2025-11-25"}
 
-var hasRunningXcodeProcess = detectRunningXcodeProcess
+var (
+	hasRunningXcodeProcess      = detectRunningXcodeProcess
+	hasRunningHeadlessMCPServer = detectRunningHeadlessMCPServer
+)
+
+func alwaysLoadMeta() mcp.Meta {
+	return mcp.Meta{anthropicAlwaysLoadMetaKey: true}
+}
+
+func cloneToolMeta(meta mcp.Meta) mcp.Meta {
+	if len(meta) == 0 {
+		return nil
+	}
+	out := make(mcp.Meta, len(meta))
+	for k, v := range meta {
+		out[k] = v
+	}
+	return out
+}
+
+func needsXcodeAutoAllowDialog() bool {
+	return !hasRunningHeadlessMCPServer() || os.Getenv("MCP_XCODE_PID") != ""
+}
 
 // xcodeProxy manages a child mcpbridge process and client session.
 // It automatically reconnects when the connection is lost (e.g. Xcode killed)
@@ -179,13 +205,6 @@ func (p *buildErrorPoller) run(ctx context.Context, s *mcp.Server, proxy *xcodeP
 // started or the MCP handshake fails.
 func newXcodeProxy(ctx context.Context) (*xcodeProxy, error) {
 	cmd := exec.Command("xcrun", "mcpbridge")
-	// Pass through Xcode environment variables if set.
-	if v := os.Getenv("MCP_XCODE_PID"); v != "" {
-		cmd.Env = append(os.Environ(), "MCP_XCODE_PID="+v)
-	}
-	if v := os.Getenv("MCP_XCODE_SESSION_ID"); v != "" {
-		cmd.Env = append(os.Environ(), "MCP_XCODE_SESSION_ID="+v)
-	}
 	cmd.Stderr = os.Stderr
 
 	transport := &mcp.CommandTransport{Command: cmd}
@@ -194,18 +213,24 @@ func newXcodeProxy(ctx context.Context) (*xcodeProxy, error) {
 		Version: buildversion.String(),
 	}, nil)
 
-	// Start auto-clicker for the Allow dialog before connecting.
-	// The dialog blocks tools/list, so keep the clicker alive until
-	// explicitly cancelled by the caller after tool discovery completes.
-	allowCtx, allowCancel := context.WithCancel(ctx)
-	go autoAllowXcodeDialog(allowCtx)
+	// Start auto-clicker for the Allow dialog before connecting unless
+	// Xcode's headless mcp-server daemon is handling requests without a
+	// targeted GUI Xcode process.
+	var allowCancel context.CancelFunc
+	if needsXcodeAutoAllowDialog() {
+		var allowCtx context.Context
+		allowCtx, allowCancel = context.WithCancel(ctx)
+		go autoAllowXcodeDialog(allowCtx)
+	}
 
 	slog.Debug("connecting to mcpbridge via xcrun")
 	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	session, err := client.Connect(connectCtx, transport, bridgeSessionOptions)
 	if err != nil {
-		allowCancel()
+		if allowCancel != nil {
+			allowCancel()
+		}
 		return nil, fmt.Errorf("connect to mcpbridge: %w", err)
 	}
 	slog.Debug("mcpbridge connected")
@@ -243,7 +268,7 @@ func registerCachedXcodeTools(s *mcp.Server, proxy *xcodeProxy, prefix string, t
 }
 
 func xcodeBridgeAvailable() bool {
-	return shouldAttemptXcodeBridge(os.Getenv("MCP_XCODE_PID"), hasRunningXcodeProcess())
+	return shouldAttemptXcodeBridge(os.Getenv("MCP_XCODE_PID"), hasRunningXcodeProcess() || hasRunningHeadlessMCPServer())
 }
 
 func shouldAttemptXcodeBridge(mcpXcodePID string, hasRunningXcode bool) bool {
@@ -253,6 +278,28 @@ func shouldAttemptXcodeBridge(mcpXcodePID string, hasRunningXcode bool) bool {
 func detectRunningXcodeProcess() bool {
 	cmd := exec.Command("pgrep", "-x", "Xcode")
 	return cmd.Run() == nil
+}
+
+type headlessMCPServerStatus struct {
+	Running bool `json:"running"`
+}
+
+func detectRunningHeadlessMCPServer() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), headlessMCPServerTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "xcrun", "mcp-server", "status", "--format", "json").Output()
+	if err != nil {
+		return false
+	}
+	return parseHeadlessMCPServerRunning(out)
+}
+
+func parseHeadlessMCPServerRunning(data []byte) bool {
+	var st headlessMCPServerStatus
+	if err := json.Unmarshal(data, &st); err != nil {
+		return false
+	}
+	return st.Running
 }
 
 // registerXcodeTools discovers tools from the mcpbridge session and registers
@@ -296,6 +343,7 @@ func (proxy *xcodeProxy) discoverAndRegisterTools() (int, error) {
 		}
 
 		registered := &mcp.Tool{
+			Meta:         cloneToolMeta(tool.Meta),
 			Name:         name,
 			Description:  tool.Description,
 			InputSchema:  tool.InputSchema,
@@ -357,12 +405,6 @@ func (proxy *xcodeProxy) reconnect(ctx context.Context) error {
 		connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 
 		cmd := exec.Command("xcrun", "mcpbridge")
-		if v := os.Getenv("MCP_XCODE_PID"); v != "" {
-			cmd.Env = append(os.Environ(), "MCP_XCODE_PID="+v)
-		}
-		if v := os.Getenv("MCP_XCODE_SESSION_ID"); v != "" {
-			cmd.Env = append(os.Environ(), "MCP_XCODE_SESSION_ID="+v)
-		}
 		cmd.Stderr = os.Stderr
 
 		transport := &mcp.CommandTransport{Command: cmd}
@@ -371,13 +413,19 @@ func (proxy *xcodeProxy) reconnect(ctx context.Context) error {
 			Version: buildversion.String(),
 		}, nil)
 
-		allowCtx, allowCancel := context.WithCancel(ctx)
-		go autoAllowXcodeDialog(allowCtx)
+		var allowCancel context.CancelFunc
+		if needsXcodeAutoAllowDialog() {
+			var allowCtx context.Context
+			allowCtx, allowCancel = context.WithCancel(ctx)
+			go autoAllowXcodeDialog(allowCtx)
+		}
 
 		session, err := client.Connect(connectCtx, transport, bridgeSessionOptions)
 		cancel()
 		if err != nil {
-			allowCancel()
+			if allowCancel != nil {
+				allowCancel()
+			}
 			lastErr = err
 			slog.Warn("reconnect attempt failed", "attempt", attempt+1, "err", err)
 			continue
@@ -389,13 +437,15 @@ func (proxy *xcodeProxy) reconnect(ctx context.Context) error {
 		// Re-discover tools from the new session.
 		if proxy.server != nil {
 			n, err := proxy.discoverAndRegisterTools()
-			allowCancel()
+			if allowCancel != nil {
+				allowCancel()
+			}
 			if err != nil {
 				slog.Warn("failed to re-discover tools after reconnect", "err", err)
 			} else {
 				slog.Info("re-registered xcode tools after reconnect", "count", n)
 			}
-		} else {
+		} else if allowCancel != nil {
 			time.AfterFunc(30*time.Second, allowCancel)
 		}
 		return nil
@@ -571,10 +621,19 @@ func registerBuildErrorResource(s *mcp.Server, proxy *xcodeProxy, poller *buildE
 	log.Println("Build error subscription resource registered")
 }
 
-// fetchBuildErrors calls GetBuildLog for all open tabs and returns the combined result.
+// fetchBuildErrors calls GetBuildLog for the active Xcode tab (inferred via
+// XcodeListWindows, falling back to "windowtab1") and returns the result.
 func fetchBuildErrors(ctx context.Context, proxy *xcodeProxy) (string, error) {
-	result, err := proxy.callTool(ctx, "GetBuildLog", map[string]any{
-		"tabIdentifier": "windowtab1",
+	return fetchBuildErrorsFromBridge(ctx, proxy)
+}
+
+func fetchBuildErrorsFromBridge(ctx context.Context, bridge xcodeBridge) (string, error) {
+	tabID, err := inferTabIdentifier(ctx, bridge)
+	if err != nil || tabID == "" {
+		tabID = "windowtab1"
+	}
+	result, err := bridge.callTool(ctx, "GetBuildLog", map[string]any{
+		"tabIdentifier": tabID,
 		"severity":      "error",
 	})
 	if err != nil {

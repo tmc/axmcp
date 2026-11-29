@@ -107,6 +107,7 @@ func (opts Options) Run() {
 	if opts.enableResources || opts.subscribeBuildErrors {
 		serverOpts.Capabilities.Resources = &mcp.ResourceCapabilities{Subscribe: true}
 	}
+	serverOpts.Capabilities.AddExtension(skillsExtension, nil)
 	if opts.subscribeBuildErrors {
 		serverOpts.SubscribeHandler = buildErrors.subscribe
 		serverOpts.UnsubscribeHandler = buildErrors.unsubscribe
@@ -127,6 +128,7 @@ func (opts Options) Run() {
 	// Register resources (Phase 2)
 	if opts.enableResources {
 		resources.Register(server, ctx)
+		registerSkillResources(server)
 	}
 
 	// The xcode bridge toolset must be declared before registerToolsetTools
@@ -170,7 +172,7 @@ func (opts Options) Run() {
 	log.Println("Starting xcmcp server...")
 
 	// Create transport
-	transport := &mcp.StdioTransport{}
+	transport := SkillsTransport(&mcp.StdioTransport{})
 
 	// Run server in goroutine to allow main thread to handle RunLoop.
 	// When --wait-for-xcode is set, delay accepting connections until

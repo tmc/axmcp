@@ -90,3 +90,66 @@ func TestSaveBridgeCacheEmptyIsNoop(t *testing.T) {
 		t.Errorf("saveBridgeCache(nil) created a cache file")
 	}
 }
+
+func TestBridgeCacheFingerprintByMCPXcodePID(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+
+	// Create two distinct Xcode bundles: Xcode.app (27.2) and Xcode-beta.app (27.3).
+	stableContents := filepath.Join(root, "Xcode.app", "Contents")
+	betaContents := filepath.Join(root, "Xcode-beta.app", "Contents")
+	for _, dir := range []string{
+		filepath.Join(stableContents, "Developer"),
+		filepath.Join(betaContents, "Developer"),
+		filepath.Join(betaContents, "MacOS"),
+	} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(stableContents, "Info.plist"), []byte("<plist>27.2</plist>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(betaContents, "Info.plist"), []byte("<plist>27.3-beta</plist>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("DEVELOPER_DIR", filepath.Join(stableContents, "Developer"))
+	t.Setenv("MCP_XCODE_PID", "")
+
+	stableFP, err := xcodeFingerprint()
+	if err != nil {
+		t.Fatalf("stable xcodeFingerprint: %v", err)
+	}
+
+	prevLookup := lookupProcessComm
+	lookupProcessComm = func(pid string) (string, error) {
+		if pid == "4242" {
+			return filepath.Join(betaContents, "MacOS", "Xcode"), nil
+		}
+		return "", os.ErrNotExist
+	}
+	t.Cleanup(func() { lookupProcessComm = prevLookup })
+
+	t.Setenv("MCP_XCODE_PID", "4242")
+	betaFP, err := xcodeFingerprint()
+	if err != nil {
+		t.Fatalf("beta xcodeFingerprint: %v", err)
+	}
+	if betaFP == stableFP {
+		t.Fatalf("expected distinct fingerprints for Xcode.app vs Xcode-beta.app, both were %q", betaFP)
+	}
+
+	// Saving cache under Xcode-beta.app must not be served to Xcode.app.
+	if err := saveBridgeCache([]*mcp.Tool{{Name: "RenderPreview"}}); err != nil {
+		t.Fatalf("saveBridgeCache: %v", err)
+	}
+	if got := loadBridgeCache(); len(got) != 1 || got[0].Name != "RenderPreview" {
+		t.Fatalf("loadBridgeCache under beta PID = %v, want [RenderPreview]", got)
+	}
+
+	t.Setenv("MCP_XCODE_PID", "")
+	if got := loadBridgeCache(); got != nil {
+		t.Fatalf("loadBridgeCache under stable DEVELOPER_DIR = %v, want nil (no cross-bundle collision)", got)
+	}
+}

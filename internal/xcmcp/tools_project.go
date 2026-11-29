@@ -20,6 +20,7 @@ type DiscoverProjectsOutput struct {
 
 func registerDiscoverProjects(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
+		Meta:        alwaysLoadMeta(),
 		Name:        "discover_projects",
 		Title:       "Discover Projects",
 		Description: "Find all .xcodeproj and .xcworkspace files in a directory",
@@ -174,6 +175,7 @@ type BuildOutput struct {
 
 func registerBuild(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
+		Meta:        alwaysLoadMeta(),
 		Name:        "build",
 		Title:       "Build",
 		Description: "Build an Xcode project or workspace",
@@ -212,6 +214,7 @@ func registerBuild(s *mcp.Server) {
 // Test
 func registerTest(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
+		Meta:        alwaysLoadMeta(),
 		Name:        "test",
 		Title:       "Test",
 		Description: "Run tests for an Xcode project or workspace",

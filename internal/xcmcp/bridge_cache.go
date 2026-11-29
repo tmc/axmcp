@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -33,6 +35,52 @@ func bridgeCachePath() (string, error) {
 	return filepath.Join(home, ".xcmcp", "bridge-tools.json"), nil
 }
 
+var lookupProcessComm = psProcessComm
+
+func psProcessComm(pid string) (string, error) {
+	out, err := exec.Command("ps", "-p", pid, "-o", "comm=").Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// appBundleFromPath walks up from an executable path inside an .app bundle
+// and returns the .app directory, or "" if none is found.
+func appBundleFromPath(exePath string) string {
+	if exePath == "" {
+		return ""
+	}
+	dir := filepath.Clean(exePath)
+	for {
+		if strings.HasSuffix(dir, ".app") {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
+// activeXcodeDeveloperDir returns the developer directory for the Xcode
+// process targeted by MCP_XCODE_PID when set and resolvable, preventing
+// cache collisions between Xcode.app and Xcode-beta.app. Otherwise it falls
+// back to developerDir.
+func activeXcodeDeveloperDir() string {
+	if pid := strings.TrimSpace(os.Getenv("MCP_XCODE_PID")); pid != "" {
+		if comm, err := lookupProcessComm(pid); err == nil && comm != "" {
+			if app := appBundleFromPath(comm); app != "" {
+				if _, err := os.Stat(filepath.Join(app, "Contents", "Info.plist")); err == nil {
+					return filepath.Join(app, "Contents", "Developer")
+				}
+			}
+		}
+	}
+	return developerDir()
+}
+
 // developerDir reports the active Xcode developer directory without shelling
 // out to xcode-select.
 func developerDir() string {
@@ -49,7 +97,7 @@ func developerDir() string {
 // developer directory with the size and modification time of the enclosing
 // bundle's Info.plist, which changes on every Xcode upgrade.
 func xcodeFingerprint() (string, error) {
-	dir := developerDir()
+	dir := activeXcodeDeveloperDir()
 	plist := filepath.Join(dir, "..", "Info.plist")
 	fi, err := os.Stat(plist)
 	if err != nil {

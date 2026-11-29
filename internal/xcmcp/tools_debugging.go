@@ -2,6 +2,14 @@ package xcmcp
 
 import (
 	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -57,6 +65,23 @@ type DebugCommandOutput struct {
 	Output string `json:"output,omitempty"`
 }
 
+// LLDBMCPSession describes an LLDB MCP session descriptor discovered in
+// ~/.lldb/lldb-mcp-*.json.
+type LLDBMCPSession struct {
+	ConnectionURI string `json:"connection_uri,omitempty"`
+	PID           int    `json:"pid,omitempty"`
+	Target        string `json:"target,omitempty"`
+	Path          string `json:"path"`
+	Alive         bool   `json:"alive"`
+}
+
+// LLDBMCPSessionsOutput is the structured output of lldb_mcp_sessions.
+type LLDBMCPSessionsOutput struct {
+	LLDBMcpAvailable bool             `json:"lldb_mcp_available"`
+	LLDBMcpPath      string           `json:"lldb_mcp_path,omitempty"`
+	Sessions         []LLDBMCPSession `json:"sessions"`
+}
+
 func registerDebuggingTools(s *mcp.Server) {
 	registerDebugAttach(s)
 	registerDebugListSessions(s)
@@ -67,6 +92,7 @@ func registerDebuggingTools(s *mcp.Server) {
 	registerDebugBreakpointAdd(s)
 	registerDebugBreakpointRemove(s)
 	registerDebugDetach(s)
+	registerLLDBMCPSessions(s)
 }
 
 func registerDebugAttach(s *mcp.Server) {
@@ -223,4 +249,90 @@ func withDebugTimeout(ctx context.Context, timeoutSeconds float64, fn func(conte
 	runCtx, cancel := context.WithTimeout(ctx, secondsWithDefault(timeoutSeconds, 5*time.Second))
 	defer cancel()
 	return fn(runCtx)
+}
+
+func registerLLDBMCPSessions(s *mcp.Server) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "lldb_mcp_sessions",
+		Title:       "LLDB MCP Sessions",
+		Description: "Discover active ~/.lldb/lldb-mcp-*.json session descriptors and report whether xcrun lldb-mcp is available for structured MCP debugging.",
+		Annotations: readOnlyTool("LLDB MCP Sessions"),
+	}, SafeTool("lldb_mcp_sessions", func(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, LLDBMCPSessionsOutput, error) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return errResult("resolve home directory: " + err.Error()), LLDBMCPSessionsOutput{Sessions: []LLDBMCPSession{}}, nil
+		}
+		sessions, err := discoverLLDBMCPSessions(filepath.Join(home, ".lldb"))
+		if err != nil {
+			return errResult("discover lldb-mcp sessions: " + err.Error()), LLDBMCPSessionsOutput{Sessions: []LLDBMCPSession{}}, nil
+		}
+		path, available := findLLDBMCPBinary(ctx)
+		return &mcp.CallToolResult{}, LLDBMCPSessionsOutput{
+			LLDBMcpAvailable: available,
+			LLDBMcpPath:      path,
+			Sessions:         sessions,
+		}, nil
+	}))
+}
+
+type lldbMCPDescriptor struct {
+	ConnectionURI string `json:"connection_uri"`
+	PID           int    `json:"pid"`
+	Target        string `json:"target"`
+}
+
+func discoverLLDBMCPSessions(lldbDir string) ([]LLDBMCPSession, error) {
+	matches, err := filepath.Glob(filepath.Join(lldbDir, "lldb-mcp-*.json"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(matches)
+	sessions := make([]LLDBMCPSession, 0, len(matches))
+	for _, path := range matches {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var desc lldbMCPDescriptor
+		if err := json.Unmarshal(data, &desc); err != nil {
+			continue
+		}
+		pid := desc.PID
+		if pid == 0 {
+			pid = parseLLDBMCPFilenamePID(filepath.Base(path))
+		}
+		sessions = append(sessions, LLDBMCPSession{
+			ConnectionURI: desc.ConnectionURI,
+			PID:           pid,
+			Target:        desc.Target,
+			Path:          path,
+			Alive:         pid > 0 && processAlive(pid),
+		})
+	}
+	return sessions, nil
+}
+
+func parseLLDBMCPFilenamePID(base string) int {
+	s := strings.TrimPrefix(base, "lldb-mcp-")
+	s = strings.TrimSuffix(s, ".json")
+	pid, err := strconv.Atoi(s)
+	if err != nil || pid <= 0 {
+		return 0
+	}
+	return pid
+}
+
+func processAlive(pid int) bool {
+	return syscall.Kill(pid, 0) == nil
+}
+
+func findLLDBMCPBinary(ctx context.Context) (string, bool) {
+	findCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(findCtx, "xcrun", "-f", "lldb-mcp").Output()
+	if err != nil {
+		return "", false
+	}
+	path := strings.TrimSpace(string(out))
+	return path, path != ""
 }
