@@ -75,7 +75,10 @@ func configureLogging(verbose bool) error {
 	}
 	diagnosticFile = f
 	setDiagFd(int(f.Fd()))
-	w := io.MultiWriter(os.Stderr, f)
+	var w io.Writer = f
+	if verbose {
+		w = io.MultiWriter(os.Stderr, f)
+	}
 	diagnosticWriter = w
 	axmcp.SetDiagnosticWriter(w)
 	log.SetOutput(w)
@@ -120,6 +123,7 @@ func waitForPermission(service string, timeout, interval time.Duration, check fu
 
 func failPermission(err error) {
 	diagf("axmcp: %v\n", err)
+	fmt.Fprintf(os.Stderr, "axmcp: %v\n", err)
 	os.Exit(1)
 }
 
@@ -197,6 +201,7 @@ func tryDirectWindowScreenshot(args []string) bool {
 	}
 	if err := axengine.WriteScreenshot(out, png); err != nil {
 		diagf("axmcp: direct screenshot write failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "axmcp: %v\n", err)
 		os.Exit(1)
 	}
 	return true
