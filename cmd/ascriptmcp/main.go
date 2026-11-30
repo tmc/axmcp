@@ -9,15 +9,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tmc/axmcp/internal/buildversion"
+	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/macgo"
 )
 
 func main() {
-	cfg := macgo.NewConfig().
-		WithAppName("ascriptmcp").
-		WithCustom("com.apple.security.automation.apple-events").
-		WithAdHocSign()
-	cfg.BundleID = "dev.tmc.ascriptmcp"
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:               "ascriptmcp",
+		BundleID:           "dev.tmc.ascriptmcp",
+		CustomEntitlements: []string{"com.apple.security.automation.apple-events"},
+	})
 	if err := macgo.Start(cfg); err != nil {
 		log.Fatalf("macgo: %v", err)
 	}

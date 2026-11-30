@@ -18,16 +18,14 @@ func main() {
 		log.Fatalf("configure logging: %v", err)
 	}
 
-	cfg := macgo.NewConfig().
-		WithAppName("computer-use-mcp").
-		WithPermissions(macgo.Accessibility, macgo.ScreenRecording).
-		WithUsageDescription("NSAccessibilityUsageDescription", "computer-use-mcp uses Accessibility to inspect and operate application UI elements.").
-		WithUsageDescription("NSAppleEventsUsageDescription", "computer-use-mcp may coordinate with other macOS apps to complete computer-use tasks.").
-		WithUsageDescription("NSScreenCaptureUsageDescription", "computer-use-mcp captures application windows and UI state to power stateful computer-use tools.").
-		WithInfo("NSSupportsAutomaticTermination", false).
-		WithUIMode(macgo.UIModeAccessory)
-	cfg.BundleID = "dev.tmc.computerusemcp"
-	cfg = macsigning.Configure(cfg)
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:               "computer-use-mcp",
+		BundleID:           "dev.tmc.computerusemcp",
+		Permissions:        []macgo.Permission{macgo.Accessibility, macgo.ScreenRecording},
+		AccessibilityUsage: "computer-use-mcp uses Accessibility to inspect and operate application UI elements.",
+		AppleEventsUsage:   "computer-use-mcp may coordinate with other macOS apps to complete computer-use tasks.",
+		ScreenCaptureUsage: "computer-use-mcp captures application windows and UI state to power stateful computer-use tools.",
+	})
 	ui.ConfigureIdentity("computer-use-mcp", cfg.BundleID)
 	permissions.ConfigureIdentity("computer-use-mcp", cfg.BundleID)
 

@@ -110,7 +110,11 @@ func waitForPermission(service string, timeout, interval time.Duration, check fu
 			return nil
 		}
 	}
-	return fmt.Errorf("%s permission not granted for axmcp.app; grant access in System Settings > Privacy & Security > %s", service, permissionPane(service))
+	appName := permissions.CurrentSnapshot().AppName
+	if appName == "" {
+		appName = "axmcp"
+	}
+	return fmt.Errorf("%s permission not granted for %s.app; grant access in System Settings > Privacy & Security > %s", service, appName, permissionPane(service))
 }
 
 func failPermission(err error) {
@@ -276,24 +280,16 @@ func main() {
 		log.Fatalf("configure logging: %v", err)
 	}
 
-	cfg := macgo.NewConfig().
-		WithAppName(appName).
-		WithPermissions(macgo.Accessibility, macgo.ScreenRecording).
-		WithUsageDescription("NSAccessibilityUsageDescription", appName+" uses Accessibility to inspect and interact with user interface elements.").
-		WithUsageDescription("NSAppleEventsUsageDescription", appName+" may coordinate with other macOS apps while driving UI automation.").
-		WithUsageDescription("NSScreenCaptureUsageDescription", appName+" needs to capture screenshots of specific UI elements and windows.").
-		WithInfo("NSSupportsAutomaticTermination", false).
-		WithUIMode(macgo.UIModeAccessory)
-	if verbose {
-		cfg = cfg.WithDebug()
-	}
-	cfg.BundleID = bundleID
-	if len(args) > 0 && args[0] == "appshot" {
-		// The CLI must forward its child's exit status to the caller.
-		// Direct execution retains the signed bundle and terminal streams.
-		cfg.ForceDirectExecution = true
-	}
-	cfg = macsigning.Configure(cfg)
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:                 appName,
+		BundleID:             bundleID,
+		Permissions:          []macgo.Permission{macgo.Accessibility, macgo.ScreenRecording},
+		AccessibilityUsage:   appName + " uses Accessibility to inspect and interact with user interface elements.",
+		AppleEventsUsage:     appName + " may coordinate with other macOS apps while driving UI automation.",
+		ScreenCaptureUsage:   appName + " needs to capture screenshots of specific UI elements and windows.",
+		ForceDirectExecution: len(args) > 0 && args[0] == "appshot",
+		Debug:                verbose,
+	})
 	ui.ConfigureIdentity(appName, cfg.BundleID)
 	permissions.ConfigureIdentity(appName, cfg.BundleID)
 

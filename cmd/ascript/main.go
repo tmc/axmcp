@@ -13,16 +13,23 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"github.com/tmc/macgo"
+	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/axmcp/internal/sdef"
+	"github.com/tmc/macgo"
 )
 
 func main() {
-	cfg := macgo.NewConfig().
-		WithAppName("ascript").
-		WithCustom("com.apple.security.automation.apple-events").
-		WithAdHocSign()
-	cfg.BundleID = "dev.tmc.ascript"
+	for _, arg := range os.Args[1:] {
+		if arg == "-h" || arg == "--help" || arg == "-help" || arg == "help" {
+			_ = rootCmd.Help()
+			return
+		}
+	}
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:               "ascript",
+		BundleID:           "dev.tmc.ascript",
+		CustomEntitlements: []string{"com.apple.security.automation.apple-events"},
+	})
 	if err := macgo.Start(cfg); err != nil {
 		log.Fatalf("macgo: %v", err)
 	}

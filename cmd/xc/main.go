@@ -7,7 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tmc/apple/appkit"
+	"github.com/tmc/axmcp/internal/macsigning"
 	"github.com/tmc/axmcp/internal/ui"
+	"github.com/tmc/axmcp/internal/ui/permissions"
 	"github.com/tmc/macgo"
 )
 
@@ -22,12 +24,16 @@ func main() {
 		}
 	}
 
-	// Initialize macgo for TCC identity
-	cfg := macgo.NewConfig().
-		WithAppName("xc").
-		WithPermissions(macgo.Accessibility).
-		WithAdHocSign()
-	cfg.BundleID = "dev.tmc.xc"
+	// Initialize macgo for TCC identity (prefers Developer ID so Accessibility
+	// grants survive rebuilds; falls back to ad-hoc if no Developer ID exists).
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:               "xc",
+		BundleID:           "dev.tmc.xc",
+		Permissions:        []macgo.Permission{macgo.Accessibility},
+		AccessibilityUsage: "xc uses Accessibility to inspect and automate Xcode and Simulator UI.",
+	})
+	permissions.ConfigureIdentity("xc", cfg.BundleID)
+	ui.ConfigureIdentity("xc", cfg.BundleID)
 
 	if err := macgo.Start(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "macgo start failed: %v\n", err)

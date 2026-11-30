@@ -30,12 +30,11 @@ func main() {
 		}
 	}
 
-	cfg := macgo.NewConfig().
-		WithAppName("ax").
-		WithPermissions(macgo.Accessibility).
-		WithAdHocSign()
-	cfg.BundleID = "dev.tmc.ax"
-	cfg = macsigning.Configure(cfg)
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:        "ax",
+		BundleID:    "dev.tmc.ax",
+		Permissions: []macgo.Permission{macgo.Accessibility},
+	})
 	permissions.ConfigureIdentity("ax", cfg.BundleID)
 	ui.ConfigureIdentity("ax", cfg.BundleID)
 

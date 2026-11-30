@@ -49,16 +49,14 @@ func newCommand(start func() error) *cobra.Command {
 
 func startApp() error {
 	const name = "appshot"
-	cfg := macgo.NewConfig().
-		WithAppName(name).
-		WithPermissions(macgo.Accessibility, macgo.ScreenRecording).
-		WithUsageDescription("NSAccessibilityUsageDescription", "Appshot uses Accessibility to capture the structure of a running window.").
-		WithUsageDescription("NSScreenCaptureUsageDescription", "Appshot uses Screen Recording to capture an image of a running window.").
-		WithInfo("NSSupportsAutomaticTermination", false).
-		WithUIMode(macgo.UIModeAccessory)
-	cfg.BundleID = "dev.tmc.appshot"
-	cfg.ForceDirectExecution = true
-	cfg = macsigning.Configure(cfg)
+	cfg := macsigning.NewAppConfig(macsigning.AppSpec{
+		Name:                 name,
+		BundleID:             "dev.tmc.appshot",
+		Permissions:          []macgo.Permission{macgo.Accessibility, macgo.ScreenRecording},
+		AccessibilityUsage:   "Appshot uses Accessibility to capture the structure of a running window.",
+		ScreenCaptureUsage:   "Appshot uses Screen Recording to capture an image of a running window.",
+		ForceDirectExecution: true,
+	})
 	ui.ConfigureIdentity(name, cfg.BundleID)
 	permissions.ConfigureIdentity(name, cfg.BundleID)
 	return macgo.Start(cfg)

@@ -648,7 +648,11 @@ func cliScreenshot() *cobra.Command {
 			// Screen Recording is required for the AX/SCK fallback paths.
 			diagf("screenshot: checking screen recording permission\n")
 			if !ui.WaitForScreenRecording(30 * time.Second) {
-				return fmt.Errorf("Screen Recording is still not granted — enable axmcp.app in System Settings > Privacy & Security and retry")
+				appName := permissions.CurrentSnapshot().AppName
+				if appName == "" {
+					appName = "axmcp"
+				}
+				return fmt.Errorf("Screen Recording is still not granted — enable %s.app in System Settings > Privacy & Security and retry", appName)
 			}
 
 			diagf("screenshot: opening %s via AX\n", args[0])
