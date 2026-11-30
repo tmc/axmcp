@@ -338,7 +338,7 @@ func newOnboardingWindow(reqs []Requirement) *onboardingWindow {
 		false,
 	)
 	win.SetTitle("")
-	win.SetLevel(appkit.FloatingWindowLevel)
+	win.SetLevel(appkit.NormalWindowLevel)
 	win.SetHidesOnDeactivate(false)
 	content := appkit.NSViewFromID(win.ContentView().GetID())
 	fonts := appkit.GetNSFontClass()
@@ -455,9 +455,8 @@ func newOnboardingWindow(reqs []Requirement) *onboardingWindow {
 	})
 	content.AddSubview(summary)
 
-	win.Center()
-	win.MakeKeyAndOrderFront(nil)
-	app.Activate()
+	ui.PositionHelperWindow(win)
+	win.OrderFront(nil)
 
 	return &onboardingWindow{
 		win:     win,

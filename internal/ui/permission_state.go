@@ -4,7 +4,45 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+
+	"github.com/tmc/apple/appkit"
+	"github.com/tmc/apple/corefoundation"
 )
+
+const helperWindowMargin = 24.0
+
+// helperWindowOrigin computes the top-right origin for a permission/onboarding
+// helper window inside visibleFrame so it never covers macOS's centered system
+// TCC prompts ("Device Control and Data Access", Screen Recording, etc.).
+func helperWindowOrigin(visibleFrame corefoundation.CGRect, winSize corefoundation.CGSize) corefoundation.CGPoint {
+	x := visibleFrame.Origin.X + visibleFrame.Size.Width - winSize.Width - helperWindowMargin
+	y := visibleFrame.Origin.Y + visibleFrame.Size.Height - winSize.Height - helperWindowMargin
+	if x < visibleFrame.Origin.X {
+		x = visibleFrame.Origin.X
+	}
+	if y < visibleFrame.Origin.Y {
+		y = visibleFrame.Origin.Y
+	}
+	return corefoundation.CGPoint{X: x, Y: y}
+}
+
+// PositionHelperWindow places win in the upper-right corner of the main
+// screen's visible frame (falling back to Center if no screen is available)
+// so it stays out of the way of centered macOS TCC system alerts.
+func PositionHelperWindow(win appkit.NSWindow) {
+	screen := appkit.GetNSScreenClass().MainScreen()
+	if screen.GetID() == 0 {
+		win.Center()
+		return
+	}
+	vis := screen.VisibleFrame()
+	if vis.Size.Width <= 0 || vis.Size.Height <= 0 {
+		win.Center()
+		return
+	}
+	frame := win.Frame()
+	win.SetFrameOrigin(helperWindowOrigin(vis, frame.Size))
+}
 
 type PermissionStatus string
 

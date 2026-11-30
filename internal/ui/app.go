@@ -579,7 +579,7 @@ func showPermissionWindow(cfg permissionWindowConfig) {
 			false,
 		)
 		win.SetTitle("")
-		win.SetLevel(appkit.FloatingWindowLevel)
+		win.SetLevel(appkit.NormalWindowLevel)
 		win.SetHidesOnDeactivate(false)
 
 		content := appkit.NSViewFromID(win.ContentView().GetID())
@@ -742,9 +742,8 @@ func showPermissionWindow(cfg permissionWindowConfig) {
 
 		applyState()
 
-		win.Center()
-		win.MakeKeyAndOrderFront(nil)
-		app.Activate()
+		PositionHelperWindow(win)
+		win.OrderFront(nil)
 
 		// Poll for trust on the main thread with timeout.
 		const pollTimeout = 120 * time.Second
