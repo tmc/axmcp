@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spf13/cobra"
 	"github.com/tmc/apple/appkit"
 	"github.com/tmc/apple/foundation"
 	"github.com/tmc/axmcp"
@@ -240,11 +241,10 @@ func appIdentity() (string, string) {
 	return name, "dev.tmc." + idName
 }
 
-func runCLI() {
+func newCLIRoot() (*cobra.Command, error) {
 	root, err := axmcp.NewCommand()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "axmcp: %v\n", err)
-		os.Exit(1)
+		return nil, err
 	}
 	root.Short = "Accessibility automation CLI (MCP server when stdin is not a TTY)"
 	// Flags handled early in main() before macgo; declare here so cobra
@@ -252,6 +252,33 @@ func runCLI() {
 	root.PersistentFlags().BoolP("verbose", "v", false, "enable verbose debug logging")
 	root.PersistentFlags().Bool("ghost-cursor", true, "draw the ghost cursor overlay for pointer actions")
 	root.PersistentFlags().Bool("eyecandy", true, "enable ghost cursor eyecandy effects")
+	return root, nil
+}
+
+func isHelpArgs(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	if args[0] == "help" {
+		return true
+	}
+	for _, arg := range args {
+		if arg == "--" {
+			return false
+		}
+		if arg == "-h" || arg == "--help" || arg == "-help" {
+			return true
+		}
+	}
+	return false
+}
+
+func runCLI() {
+	root, err := newCLIRoot()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "axmcp: %v\n", err)
+		os.Exit(1)
+	}
 
 	axmcp.SetCLIVisibility(true, axengine.DefaultCLIVisibilityDelay)
 	if err := root.Execute(); err != nil {
@@ -264,10 +291,25 @@ func runCLI() {
 }
 
 func main() {
+	args := os.Args[1:]
+	// Handle help flags/subcommand before logging and macgo.Start to avoid
+	// unnecessary app-bundle relaunch and diagnostic stderr noise.
+	if isHelpArgs(args) {
+		root, err := newCLIRoot()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "axmcp: %v\n", err)
+			os.Exit(1)
+		}
+		root.SetArgs(args)
+		if err := root.Execute(); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+
 	installAtexitHandler()
 	runtime.LockOSThread()
 
-	args := os.Args[1:]
 	appName, bundleID := appIdentity()
 	verbose := cmdflag.Bool(args, "-v", false) || cmdflag.Bool(args, "--verbose", false)
 	ghostCursorEnabled := cmdflag.Bool(args, "--ghost-cursor", true)

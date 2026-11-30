@@ -114,3 +114,24 @@ func TestShouldRunCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestIsHelpArgs(t *testing.T) {
+	tests := []struct {
+		args []string
+		want bool
+	}{
+		{args: nil, want: false},
+		{args: []string{"--help"}, want: true},
+		{args: []string{"-h"}, want: true},
+		{args: []string{"help"}, want: true},
+		{args: []string{"help", "tree"}, want: true},
+		{args: []string{"tree", "--help"}, want: true},
+		{args: []string{"tree", "Finder"}, want: false},
+		{args: []string{"type", "App", "--", "--help"}, want: false},
+	}
+	for _, tt := range tests {
+		if got := isHelpArgs(tt.args); got != tt.want {
+			t.Fatalf("isHelpArgs(%v) = %v, want %v", tt.args, got, tt.want)
+		}
+	}
+}
