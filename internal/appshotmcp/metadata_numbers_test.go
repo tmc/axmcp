@@ -116,7 +116,7 @@ func TestModelInputsNumericTokenSpelling(t *testing.T) {
 	}
 }
 
-func TestModelInputsRejectsRoundedWireMetadata(t *testing.T) {
+func TestModelInputsWireIntegerPrecision(t *testing.T) {
 	r := wireFixture(t)
 	r.ProcessStart.Seconds = 9007199254740993
 	tool, err := appshotmcp.ToolResult(r)
@@ -131,19 +131,28 @@ func TestModelInputsRejectsRoundedWireMetadata(t *testing.T) {
 	if err := json.Unmarshal(data, &wire); err != nil {
 		t.Fatal(err)
 	}
-	// An upstream decoder may turn structured numbers into float64 before
-	// appshotmcp.ModelInputs sees them. The untouched fallback still exposes the conflict.
 	structured, err := json.Marshal(wire.StructuredContent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if metadataSeconds(t, structured) != "9007199254740992" {
-		t.Fatal("wire fixture did not round the structured integer")
+	if metadataSeconds(t, structured) != "9007199254740993" {
+		t.Fatal("wire fixture did not preserve the structured integer")
 	}
 	fallback, ok := wire.Content[0].(*mcp.TextContent)
 	if !ok || metadataSeconds(t, []byte(fallback.Text)) != "9007199254740993" {
 		t.Fatal("wire fixture did not preserve the fallback integer")
 	}
+	if inputs, err := appshotmcp.ModelInputs(&wire); err != nil || len(inputs) != 2 {
+		t.Fatalf("exact wire metadata rejected: inputs=%d error=%v", len(inputs), err)
+	}
+
+	// Older decoders round structured numbers to float64. The unchanged
+	// text fallback lets ModelInputs detect that loss of precision.
+	var rounded any
+	if err := json.Unmarshal(structured, &rounded); err != nil {
+		t.Fatal(err)
+	}
+	wire.StructuredContent = rounded
 	if inputs, err := appshotmcp.ModelInputs(&wire); err == nil || inputs != nil {
 		t.Fatalf("rounded wire metadata accepted: inputs=%d error=%v", len(inputs), err)
 	}
